@@ -1,13 +1,42 @@
 "use client";
 
+import Dropdown from "@/components/Dropdown";
+
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { useState } from "react";
 import { useApp } from "@/lib/AppContext";
 import { CAREERS, DEFAULT_STICKER_PACK, STICKER_PACKS } from "@/lib/types";
 import { IconLogout } from "@/components/doodles";
 
 export default function AjustesPage() {
-  const { user, courses, updateCurrentSemester, updateBaselineAverages, updateStickerPack, logout } =
+  const { isAdmin, user, courses, eventTypes, saveEventType, scheduleBlocks, updateCurrentSemester, updateBaselineAverages, updateStickerPack, logout } =
     useApp();
+  const builtins = ["class", "task", "exam"];
+  const [typeName, setTypeName] = useState("");
+  const [typeError, setTypeError] = useState("");
+  const [editing, setEditing] = useState("");
+  const [pending, setPending] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  function editType(name: string) {
+    setEditing(name);
+    setTypeName(name);
+    setTypeError("");
+  }
+
+  async function changeType(name: string | null, previous: string) {
+    if (busy) return;
+    setBusy(true);
+    setTypeError("");
+    try {
+      await saveEventType(name ? (previous.startsWith("builtin:") ? (name.startsWith("builtin:") ? name : name) : name) : null, previous.startsWith("builtin:")?previous.slice(8):previous);
+      if (name !== null) editType("");
+    } catch (err) {
+      setTypeError(err instanceof Error ? err.message : "No se pudo guardar el cambio.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const numLevels = courses.length ? Math.max(...courses.map((c) => c.level)) : 10;
   const [semester, setSemester] = useState(user.currentSemester ? String(user.currentSemester) : "");
   const [saved, setSaved] = useState(false);
@@ -72,8 +101,54 @@ export default function AjustesPage() {
         <p className="text-xs font-semibold text-ink/60">Tu cuenta y preferencias.</p>
       </div>
 
+      <section className="mb-4 rounded-3xl border-[2.5px] border-ink bg-cream p-5 text-sm shadow-hard">
+        <h2 className="font-display font-bold">Tipos de evento</h2>
+        {isAdmin && <div className="mt-2 flex flex-wrap gap-2 text-xs font-bold">
+          {["Clase", "Entrega", "Examen"].map(t => <div key={t} className="flex items-center gap-1 rounded-full bg-paper-deep py-1 pl-3 pr-1"><span>{t}</span><button type="button" aria-label={`Editar ${t}`} onClick={()=>editType("builtin:"+t)} className="px-2 text-cobalt">Editar</button><button type="button" aria-label={`Eliminar ${t}`} onClick={()=>setPending("builtin:"+t)} className="px-2 text-red-700">Eliminar</button></div>)}
+        </div>}
+        <form className="mt-4" onSubmit={e => {
+          e.preventDefault();
+          if (isAdmin) void changeType(typeName, editing);
+        }}>
+          <label htmlFor="type-name" className="font-bold">
+            {editing ? `Editar «${editing}»` : "Nuevo tipo"}
+          </label>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <input id="type-name" required maxLength={40} disabled={busy} value={typeName}
+              onChange={e => setTypeName(e.target.value)} placeholder="Ej. Tutoría o laboratorio"
+              className="min-w-0 flex-1 basis-40 rounded-xl border-2 border-ink bg-white p-2"/>
+            {editing && <button type="button" disabled={busy} onClick={() => editType("")}
+              className="px-2 font-bold">Cancelar</button>}
+            <button disabled={busy || !typeName.trim() || typeName.trim() === editing}
+              className="rounded-xl border-2 border-ink bg-cobalt px-3 py-2 font-bold text-white disabled:opacity-50">
+              {editing ? "Guardar" : "+ Agregar"}
+            </button>
+          </div>
+          {typeError && <p role="alert" className="mt-2 text-red-700">{typeError}</p>}
+        </form>
+        {pending && <ConfirmDialog title={`¿Eliminar «${pending}»?`} action="Eliminar"
+          message={`Los eventos asociados se conservarán con sus fechas y horarios.`}
+          onDismiss={() => setPending("")}
+          onConfirm={() => { setPending(""); void changeType(null, pending); }}/>}
+        <ul className="mt-3 divide-y divide-dashed divide-ink/25">
+          {isAdmin && eventTypes.map(t => (
+            <li key={t} className="flex flex-wrap items-center gap-3 py-2">
+              <span className="min-w-0 flex-1 break-words font-bold">{t}</span>
+              <button disabled={busy} aria-label={`Editar ${t}`} className="py-1 font-bold text-cobalt"
+                onClick={() => {
+                  editType(t);
+                  document.getElementById("type-name")?.focus();
+                }}>Editar</button>
+              <button disabled={busy || !!editing} aria-label={`Eliminar ${t}`}
+                className="py-1 font-bold text-red-700 disabled:opacity-40"
+                onClick={() => setPending(t)}>Eliminar</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <div className="mb-4 rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard">
-        <h2 className="mb-3 font-display text-sm font-bold text-ink">Tu cuenta</h2>
+        <h2 className="mb-3 font-display text-sm font-bold text-ink">Tu cuenta {isAdmin && <span className="rounded-full bg-cobalt px-2 py-1 text-xs text-white">Admin</span>}</h2>
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between gap-3">
             <dt className="font-semibold text-ink/50">Nombre</dt>
@@ -96,18 +171,10 @@ export default function AjustesPage() {
           Indícalo manualmente; se usa en la página de Estadísticas.
         </p>
         <form onSubmit={handleSave} className="flex flex-wrap items-center gap-2">
-          <select
-            value={semester}
-            onChange={(e) => setSemester(e.target.value)}
-            className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none"
-          >
-            <option value="">Sin definir</option>
-            {Array.from({ length: numLevels }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                Semestre {n}
-              </option>
-            ))}
-          </select>
+          <Dropdown label="Semestre actual" hideLabel value={semester} onChange={setSemester}
+            options={[{value:"",label:"Sin definir"}, ...Array.from({length:numLevels},(_,i)=>({
+              value:String(i+1), label:"Semestre "+(i+1)
+            }))]}/>
           <button
             type="submit"
             className="rounded-xl border-2 border-ink bg-cobalt px-4 py-2 text-sm font-bold text-cream shadow-hard-sm transition hover:-translate-y-0.5"

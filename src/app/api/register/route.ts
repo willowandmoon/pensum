@@ -1,3 +1,4 @@
+import { startSession } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
               sticker_pack
   `;
   const row = rows[0];
+  await startSession(row.email);
 
   return NextResponse.json({
     user: {

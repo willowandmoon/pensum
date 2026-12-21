@@ -1,3 +1,4 @@
+import { endSession, sessionUser, startSession } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { verifyPassword } from "@/lib/password";
@@ -30,6 +31,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  await startSession(user.email);
   return NextResponse.json({
     user: {
       email: user.email,
@@ -44,4 +46,14 @@ export async function POST(req: NextRequest) {
       stickerPack: user.sticker_pack,
     },
   });
+}
+
+export async function GET() {
+  const user = await sessionUser();
+  return NextResponse.json({email:user?.email ?? null, role:user?.role ?? null});
+}
+
+export async function DELETE() {
+  await endSession();
+  return NextResponse.json({ok:true});
 }

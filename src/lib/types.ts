@@ -347,10 +347,19 @@ export interface Grade {
   weight: number;
 }
 
+export type Slot = { dayOfWeek: number; startTime: string; endTime: string };
+
 export interface ScheduleBlock {
+  cancellations?: Record<string, Pick<ScheduleBlock, "kind" | "courseCode" | "title" | "customType" | "startTime" | "endTime" | "date">>;
+  cancelled?: boolean;
+  customType?: string;
+  slots?: Slot[];
   id: number;
   courseCode: string;
-  dayOfWeek: number; // 0 = lunes ... 5 = sábado
+  kind: "class" | "task" | "exam";
+  title: string;
+  date: string;
+  dayOfWeek: number; // 0 = lunes ... 6 = domingo
   startTime: string; // "07:00"
   endTime: string; // "09:00"
 }
@@ -358,7 +367,7 @@ export interface ScheduleBlock {
 export const PASSING_SCORE = 3.0;
 export const MAX_SCORE = 5.0;
 
-export const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+export const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
 export interface GradeSummary {
   weightEntered: number;

@@ -22,6 +22,9 @@ interface AppContextValue {
   stickers: Record<string, string>;
   grades: Grade[];
   scheduleBlocks: ScheduleBlock[];
+  eventTypes: string[];
+  isAdmin: boolean;
+  saveEventType: (name: string | null, previous?: string) => Promise<void>;
   courseByCode: Map<string, Course>;
   coursesByLevel: Map<number, Course[]>;
   creditsByLevel: Map<number, { count: number; credits: number }>;
@@ -40,12 +43,8 @@ interface AppContextValue {
     weight: number
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteGrade: (id: number) => Promise<void>;
-  addScheduleBlock: (
-    courseCode: string,
-    dayOfWeek: number,
-    startTime: string,
-    endTime: string
-  ) => Promise<{ ok: boolean; error?: string }>;
+  saveScheduleBlock: (block: ScheduleBlock) => Promise<{ ok: boolean; error?: string }>;
+  setCancelled: (id: number, occurrence: string, cancelled: boolean) => Promise<void>;
   deleteScheduleBlock: (id: number) => Promise<void>;
   updateCurrentSemester: (semester: number | null) => Promise<void>;
   updateBaselineAverages: (
@@ -71,19 +70,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [stickers, setStickers] = useState<Record<string, string>>({});
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [eventTypes, setEventTypes] = useState<string[]>([]);
   const [scheduleBlocks, setScheduleBlocks] = useState<ScheduleBlock[]>([]);
   const pendingSaves = useRef<Record<string, Promise<unknown>>>({});
 
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
+    let active = true;
+    async function restore() {
       try {
-        setUser(JSON.parse(saved));
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
+        const profile = JSON.parse(saved);
+        const response = await fetch("/api/login", {cache:"no-store"});
+        const session = await response.json();
+        if (active && session.email && session.email === profile.email) {
+          setUser(profile);
+          setIsAdmin(session.role === "admin");
+        }
       } catch {
-        localStorage.removeItem(STORAGE_KEY);
+        // Una sesión sin verificar debe volver a autenticarse.
+      } finally {
+        if (active) setBootstrapped(true);
       }
     }
-    setBootstrapped(true);
+    void restore();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -98,9 +110,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     fetch(`/api/grades?email=${encodeURIComponent(user.email)}`)
       .then((res) => res.json())
       .then((data) => setGrades(data.grades ?? []));
+    let active = true;
     fetch(`/api/schedule?email=${encodeURIComponent(user.email)}`)
-      .then((res) => res.json())
-      .then((data) => setScheduleBlocks(data.blocks ?? []));
+      .then(async res => {
+        if (!active) return;
+        if (res.status === 401) {
+          localStorage.removeItem(STORAGE_KEY);
+          setUser(null);
+          setIsAdmin(false);
+          setScheduleBlocks([]);
+          setEventTypes([]);
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active) return;
+        setIsAdmin(data.isAdmin === true);
+        setScheduleBlocks(data.blocks ?? []);
+        setEventTypes(data.eventTypes ?? []);
+      });
+    return () => { active = false; };
   }, [user]);
 
   const courseByCode = useMemo(() => {
@@ -178,6 +207,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }
 
   function logout() {
+    void fetch("/api/login", {method:"DELETE"});
+    setIsAdmin(false);
     localStorage.removeItem(STORAGE_KEY);
     setUser(null);
     setCourses([]);
@@ -185,6 +216,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setStickers({});
     setGrades([]);
     setScheduleBlocks([]);
+    setEventTypes([]);
   }
 
   const cycleStatus = useCallback(
@@ -275,17 +307,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
-  const addScheduleBlock = useCallback(
-    async (courseCode: string, dayOfWeek: number, startTime: string, endTime: string) => {
+  const saveScheduleBlock = useCallback(
+    async (block: ScheduleBlock) => {
       if (!user) return { ok: false, error: "No hay sesión activa." };
       const res = await fetch("/api/schedule", {
-        method: "POST",
+        method: block.id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: user.email, courseCode, dayOfWeek, startTime, endTime }),
+        body: JSON.stringify({ email: user.email, ...block }),
       });
       const data = await res.json();
       if (!res.ok) return { ok: false, error: data.error ?? "Error de servidor." };
-      setScheduleBlocks((prev) => [...prev, data.block]);
+      setScheduleBlocks((prev) => [...prev.filter((b) => b.id !== block.id), ...data.blocks]);
       return { ok: true };
     },
     [user]
@@ -294,10 +326,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteScheduleBlock = useCallback(
     async (id: number) => {
       if (!user) return;
-      setScheduleBlocks((prev) => prev.filter((b) => b.id !== id));
-      await fetch(`/api/schedule?email=${encodeURIComponent(user.email)}&id=${id}`, {
+      const res = await fetch(`/api/schedule?email=${encodeURIComponent(user.email)}&id=${id}`, {
         method: "DELETE",
-      }).catch(() => {});
+      });
+      if (!res.ok) throw new Error("No se pudo eliminar.");
+      setScheduleBlocks((prev) => prev.filter((b) => b.id !== id));
     },
     [user]
   );
@@ -370,6 +403,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     stickers,
     grades,
     scheduleBlocks,
+    isAdmin,
+    eventTypes,
+    async saveEventType(name, previous) {
+      const res = await fetch("/api/schedule", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, name, previous }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setEventTypes(data.eventTypes);
+      if (previous) {
+        setScheduleBlocks(blocks => blocks.map(block =>
+          block.customType === previous ? { ...block, customType: data.name } : block
+        ));
+      }
+    },
     courseByCode,
     coursesByLevel,
     creditsByLevel,
@@ -383,7 +433,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSticker,
     addGrade,
     deleteGrade,
-    addScheduleBlock,
+    saveScheduleBlock,
+    async setCancelled(id, occurrence, cancelled) {
+      const res = await fetch("/api/schedule", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({email:user.email, id, occurrence, cancelled}),
+      });
+      if (!res.ok) throw new Error("No se pudo actualizar el evento.");
+      const { cancellations } = await res.json();
+      setScheduleBlocks(prev => prev.map(b => b.id===id ? {...b, cancellations} : b));
+    },
     deleteScheduleBlock,
     updateCurrentSemester,
     updateBaselineAverages,

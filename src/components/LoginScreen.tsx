@@ -1,5 +1,7 @@
 "use client";
 
+import Dropdown from "@/components/Dropdown";
+
 import { useState } from "react";
 import { CAREERS, User } from "@/lib/types";
 import { Sparkle, Squiggle, Star } from "./doodles";
@@ -148,20 +150,9 @@ export default function LoginScreen({
           />
           {mode === "register" && (
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-ink/60">
-                Carrera
-              </label>
-              <select
-                value={career}
-                onChange={(e) => setCareer(e.target.value)}
-                className="w-full rounded-xl border-[2.5px] border-ink bg-cream px-4 py-3 font-semibold text-ink outline-none focus:bg-white"
-              >
-                {CAREERS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label} — {c.institution}
-                  </option>
-                ))}
-              </select>
+              <Dropdown label="Carrera" search="Buscar carrera o institución"
+                value={career} onChange={setCareer}
+                options={CAREERS.map(c=>({value:c.value,label:c.label+" — "+c.institution}))}/>
               <p className="mt-1 text-xs font-semibold text-ink/50">
                 Universidad:{" "}
                 <span className="font-bold text-ink/70">

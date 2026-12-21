@@ -1,151 +1,280 @@
 "use client";
 
+import Dropdown from "@/components/Dropdown";
+
 import { useEffect, useMemo, useRef, useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import SchedulePicker from "@/components/SchedulePicker";
+import Link from "next/link";
 import { useApp } from "@/lib/AppContext";
 import { AREA_INFO, DAY_LABELS } from "@/lib/types";
-import { IconPlus, IconTrash } from "@/components/doodles";
+import type { ScheduleBlock, Slot } from "@/lib/types";
 
 const START_HOUR = 6;
 const END_HOUR = 22;
-const HOUR_HEIGHT = 56;
+
 
 function timeToMinutes(t: string): number {
   const [h, m] = t.split(":").map(Number);
   return h * 60 + m;
 }
 
+const labels = { class: "Clase", task: "Entrega", exam: "Examen" };
+const colors = { class: "bg-blue-100", task: "bg-amber-100", exam: "bg-pink-100" };
+const btn = "rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold hover:shadow-hard-sm";
+const field = "mt-1 block w-full rounded-xl border-2 border-ink bg-white p-2 font-semibold";
+const keyOf = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+const weekday = (date: Date) => (date.getDay()+6)%7;
+const shift = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n, 12);
+const short = (d: Date) => d.toLocaleDateString("es-CO", {day:"numeric", month:"short"});
+const timestamp = (b: ScheduleBlock) => new Date(b.date+"T"+b.startTime).getTime();
+
 export default function CalendarioPage() {
-  const { courses, statuses, scheduleBlocks, addScheduleBlock, deleteScheduleBlock } = useApp();
+  const { isAdmin, setCancelled, eventTypes, courses, statuses, scheduleBlocks, saveScheduleBlock, deleteScheduleBlock } = useApp();
+  const [view,setView] = useState("Semana");
+  const [grid,setGrid] = useState(true);
+  const [slots,setSlots] = useState<Slot[]>([]);
+  const [different,setDifferent] = useState(false);
+  const [now,setNow] = useState(() => new Date());
+  const [cursor,setCursor] = useState(now);
+  const [draft,setDraft] = useState<ScheduleBlock | null>(null);
+  const [occurrence,setOccurrence] = useState("");
+  const [action,setAction] = useState<"delete"|"cancel"|null>(null);
+  const original = scheduleBlocks.find(b=>b.id===draft?.id);
+  const [error,setError] = useState("");
+  const [saving,setSaving] = useState(false);
+  const modal = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const month = view === "Mes";
+  const first = month ? new Date(cursor.getFullYear(),cursor.getMonth(),1,12) : shift(cursor,-weekday(cursor));
+  const count = month ? new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate() : 7;
+  const days = Array.from({length:count},(_,i)=>shift(first,i));
+  const currentCourses = useMemo(() => courses.filter(c=>statuses[c.code]==="current"),[courses,statuses]);
+  const sorted = [...scheduleBlocks].sort((a,b)=>a.startTime.localeCompare(b.startTime));
+  const upcoming = sorted.filter(b=>b.date && !b.cancellations?.[b.date] && timestamp(b)>=+now-60000)
+    .sort((a,b)=>timestamp(a)-timestamp(b)).slice(0,4);
+  function open(b?: ScheduleBlock, d=cursor) {
+    setError("");
+    setOccurrence(b?.date || keyOf(d));
+    setDifferent(false);
+    setSlots([{dayOfWeek:b?.dayOfWeek??weekday(d),startTime:b?.startTime??"07:00",endTime:b && !b.date?b.endTime:"09:00"}]);
+    setDraft(b ?? { id:0, kind:isAdmin?"class":"task", customType:isAdmin?"":eventTypes[0]??"", courseCode:currentCourses[0]?.code ?? "",
+      title:"", date:keyOf(d), dayOfWeek:weekday(d), startTime:"07:00", endTime:"09:00" });
+    modal.current?.showModal();
+  }
+  async function submit(operation:"save"|"delete"|"cancel"="save") {
+    if (!draft || saving) return;
+    setError("");
+    setSaving(true);
+    try {
+      if (operation==="cancel") {
+        await setCancelled(draft.id, occurrence, !draft.cancelled);
+      } else if (operation==="delete") {
+        await deleteScheduleBlock(draft.id);
+      } else {
+        if (!draft.courseCode) return setError("Selecciona una materia.");
+        if (draft.kind==="class" && !slots.length) return setError("Selecciona al menos un día.");
+        const times = different ? slots : slots.map(s=>({...slots[0],dayOfWeek:s.dayOfWeek}));
+        const result = await saveScheduleBlock(draft.kind==="class" ? {...draft,...times[0],slots:times} : draft);
+        if (!result.ok) return setError(result.error ?? "No se pudo guardar.");
+        if (draft.kind !== "class") {
+          setCursor(new Date(draft.date+"T12:00"));
 
-  const currentCourses = useMemo(
-    () => courses.filter((c) => statuses[c.code] === "current"),
-    [courses, statuses]
-  );
-
-  const [courseCode, setCourseCode] = useState("");
-  const [day, setDay] = useState(0);
-  const [start, setStart] = useState("07:00");
-  const [end, setEnd] = useState("09:00");
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+        }
+      }
+      modal.current?.close();
+    } catch {
+      setError("No se pudo actualizar el horario. Intenta de nuevo.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  function navigate(n:number) {
+    setCursor(month ? new Date(cursor.getFullYear(),cursor.getMonth()+n,1,12) : shift(cursor,n*7));
+  }
 
   // Zoom de la grilla del horario (mismo control que el tablero del Pensum).
   const [zoom, setZoom] = useState(1);
-  const [natural, setNatural] = useState({ w: 0, h: 0 });
-  const gridRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    function measure() {
-      if (!gridRef.current) return;
-      setNatural({ w: gridRef.current.scrollWidth, h: gridRef.current.scrollHeight });
-    }
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (gridRef.current) ro.observe(gridRef.current);
-    return () => ro.disconnect();
-  }, [scheduleBlocks, currentCourses]);
-
   const courseByCode = useMemo(() => {
     const map = new Map<string, (typeof courses)[number]>();
     for (const c of courses) map.set(c.code, c);
     return map;
   }, [courses]);
 
-  async function handleAdd(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (!courseCode) {
-      setError("Elige una materia.");
-      return;
-    }
-    if (start >= end) {
-      setError("La hora de inicio debe ser antes que la de fin.");
-      return;
-    }
-    setSaving(true);
-    const res = await addScheduleBlock(courseCode, day, start, end);
-    setSaving(false);
-    if (!res.ok) setError(res.error ?? "Algo salió mal.");
+  const weekly=sorted.filter(b=>!b.date);
+  const startHour=Math.min(START_HOUR,...weekly.map(b=>Math.floor(timeToMinutes(b.startTime)/60)));
+  const endHour=Math.max(END_HOUR,...weekly.map(b=>Math.ceil(timeToMinutes(b.endTime)/60)));
+  const hours=Array.from({length:endHour-startHour},(_,i)=>startHour+i);
+  const rowHeight=38*zoom;
+  function itemsFor(d:Date) {
+    const key=keyOf(d);
+    return sorted.flatMap((b):ScheduleBlock[]=>{
+      const snapshot=b.cancellations?.[key];
+      if (snapshot) return [{...b,...snapshot,cancelled:true}];
+      return (b.date ? b.date===key : b.dayOfWeek===weekday(d)) ? [b] : [];
+    }).sort((a,b)=>a.startTime.localeCompare(b.startTime));
   }
-
-  const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i);
-  const gridHeight = hours.length * HOUR_HEIGHT;
+  const description=(b:ScheduleBlock)=>[b.cancelled?"Cancelado":"",b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal"),b.title,courseByCode.get(b.courseCode)?.name,b.startTime,b.date?"":b.endTime].filter(Boolean).join(" · ");
+  const tone=(b:ScheduleBlock)=>b.cancelled?"bg-stone-200 text-stone-700 border-dashed":b.customType?"bg-violet-100":colors[b.kind];
 
   return (
     <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
-      <div className="mb-5">
-        <h1 className="font-display text-xl font-bold text-ink">Calendario</h1>
-        <p className="text-xs font-semibold text-ink/60">
-          El horario de las materias que estás cursando este semestre.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+          <h1 className="font-display text-2xl font-bold">Mi horario</h1>
+          <p className="text-sm font-semibold text-ink/70">Eventos semanales y recordatorios</p>
+        </div>
+        <button className={btn+" bg-grass text-white shadow-hard-sm"} onClick={()=>open()}>+ Agendar</button>
       </div>
-
-      <div className="mb-5 rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard">
-        {currentCourses.length === 0 ? (
-          <p className="text-sm font-semibold text-ink/50">
-            No tienes materias marcadas como &quot;cursando&quot; en el Pensum. Márcalas
-            allá primero para poder agendarlas aquí.
-          </p>
-        ) : (
-          <form
-            onSubmit={handleAdd}
-            className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_100px_100px_100px_auto]"
-          >
-            <select
-              value={courseCode}
-              onChange={(e) => setCourseCode(e.target.value)}
-              className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none"
-            >
-              <option value="">Elige una materia...</option>
-              {currentCourses.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={day}
-              onChange={(e) => setDay(Number(e.target.value))}
-              className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none"
-            >
-              {DAY_LABELS.map((label, i) => (
-                <option key={i} value={i}>
-                  {label}
-                </option>
-              ))}
-            </select>
-            <input
-              type="time"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-              className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none"
-            />
-            <input
-              type="time"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-              className="rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none"
-            />
-            <button
-              type="submit"
-              disabled={saving}
-              className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-ink bg-grass px-3 py-2 text-sm font-bold text-cream shadow-hard-sm transition hover:-translate-y-0.5 disabled:opacity-50"
-            >
-              <IconPlus className="h-4 w-4" />
-              Agendar
+      {upcoming.length>0 && <section className="mb-5">
+        <h2 className="font-bold mb-2">Próximos recordatorios</h2>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {upcoming.map(b=><button key={b.id} onClick={()=>open(b)} className={btn+" text-left "+tone(b)}>
+            <span className="text-xs">{b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal")} · {keyOf(now)===b.date?"Hoy":keyOf(shift(now,1))===b.date?"Mañana":short(new Date(timestamp(b)))} · {b.startTime}</span>
+            <strong className="block truncate">{b.title}</strong>
+            <span className="block truncate text-xs">{courseByCode.get(b.courseCode)?.name}</span>
+          </button>)}
+        </div>
+      </section>}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-1">
+          {["Semana","Mes"].map(v=><button key={v} aria-pressed={view===v} className={btn+(view===v?" bg-ink text-cream":" bg-cream")} onClick={()=>setView(v)}>{v}</button>)}
+        </div>
+        <div className="flex gap-1">
+          {["Lista","Cuadrícula"].map((v,i)=><button key={v} aria-pressed={grid===!!i} className={btn+(grid===!!i?" bg-cobalt text-white":" bg-cream")} onClick={()=>setGrid(!!i)}>{v}</button>)}
+        </div>
+        {<div className="flex flex-wrap items-center gap-2 text-sm font-bold">
+          <button className={btn} onClick={()=>setCursor(new Date())}>Hoy</button>
+          <button aria-label="Anterior" className={btn} onClick={()=>navigate(-1)}>‹</button>
+          <span aria-live="polite">{month ? first.toLocaleDateString("es-CO",{month:"long",year:"numeric"}) : short(first)+" – "+short(days[6])+" "+days[6].getFullYear()}</span>
+          <button aria-label="Siguiente" className={btn} onClick={()=>navigate(1)}>›</button>
+        </div>}
+      </div>
+      <dialog ref={modal} onCancel={e=>{if(saving)e.preventDefault()}} className="m-auto w-[min(92vw,460px)] rounded-3xl border-2 border-ink bg-cream p-5 shadow-hard backdrop:bg-black/40">
+        {draft && <form className="grid gap-3 text-sm font-bold" onSubmit={e=>{e.preventDefault();void submit()}}>
+          <h2 className="font-display text-xl">{draft.cancelled?"Evento cancelado":draft.id?"Editar evento":"Nuevo evento"}</h2>
+          {draft.cancelled ? <p className="rounded-xl bg-paper p-3">{description(draft)} · {occurrence.split("-").reverse().join("/")}</p> :
+          <fieldset disabled={saving} className="grid gap-3">
+            <Dropdown label="Tipo" placeholder="Selecciona un tipo"
+              value={draft.customType?"custom:"+draft.customType:isAdmin?draft.kind:""}
+              options={[
+                ...(isAdmin ? [
+                  {value:"class",label:"Clase semanal"},
+                  {value:"task",label:"Entrega de tarea"},
+                  {value:"exam",label:"Examen"}
+                ] : []),
+                ...eventTypes.map(t=>({value:"custom:"+t,label:t}))
+              ]}
+              onChange={value=>{
+                const custom = value.startsWith("custom:");
+                setDraft({...draft,customType:custom?value.slice(7):"",kind:custom?"task":value as ScheduleBlock["kind"],date:draft.date||keyOf(cursor)});
+              }}/>
+            {!isAdmin && !eventTypes.length && <Link href="/ajustes" className="text-cobalt underline">Crea tu primer tipo de evento en Ajustes</Link>}
+            <Dropdown label="Materia" placeholder="Selecciona una materia" search="Buscar por nombre o código"
+              value={draft.courseCode} onChange={courseCode=>setDraft({...draft,courseCode})}
+              options={[...currentCourses,...courses.filter(c=>statuses[c.code]!=="current")].map(c=>({
+                value:c.code,label:c.name,group:statuses[c.code]==="current"?"En curso":"Otras materias"
+              }))}/>
+            {draft.customType && <Dropdown label="Repetición" value={draft.kind}
+              options={[{value:"task",label:"Una vez"},{value:"class",label:"Cada semana"}]}
+              onChange={value=>setDraft({...draft,kind:value==="class"?"class":"task"})}/>}
+            {draft.kind==="class" ? <>
+              <div>Repetir cada semana</div>
+              <div className="grid grid-cols-7 gap-1">
+                {DAY_LABELS.map((label,i)=>{
+                  const active=slots.some(s=>s.dayOfWeek===i);
+                  return <button key={label} type="button" aria-pressed={active}
+                    className={"rounded-lg border-2 border-ink py-2 text-xs "+(active?"bg-cobalt text-white":"bg-white")}
+                    onClick={()=>setSlots(active ? slots.filter(s=>s.dayOfWeek!==i) :
+                      [...slots,{dayOfWeek:i,startTime:slots[0]?.startTime??draft.startTime,endTime:slots[0]?.endTime??draft.endTime}])}>{label}</button>
+                })}
+              </div>
+              {slots.length>1 && <label className="flex items-center gap-2">
+                <input type="checkbox" checked={different} onChange={e=>setDifferent(e.target.checked)}/> Horario diferente por día
+              </label>}
+              {(different?slots:slots.slice(0,1)).map((slot,i)=>
+                <div key={slot.dayOfWeek} className="flex items-center gap-2">
+                  {different && <span className="w-8">{DAY_LABELS[slot.dayOfWeek]}</span>}
+                  {(["startTime","endTime"] as const).map(k=>
+                    <SchedulePicker key={k} label={k==="startTime"?"Inicio":"Fin"} value={slot[k]}
+                      onChange={value=>setSlots(slots.map((s,j)=>i===j?{...s,[k]:value}:s))}/>)}
+                </div>)}
+              <p className="text-xs text-ink/65">Cada día se podrá editar o eliminar por separado.</p>
+            </> : <>
+              <label>Título<input className={field} required maxLength={120} placeholder="Ej. Parcial de álgebra" value={draft.title} onChange={e=>setDraft({...draft,title:e.target.value})}/></label>
+              <div className="grid grid-cols-2 gap-2">
+                <SchedulePicker date label="Fecha" value={draft.date} onChange={date=>setDraft({...draft,date})}/>
+                <SchedulePicker label="Hora" value={draft.startTime} onChange={startTime=>setDraft({...draft,startTime})}/>
+              </div>
+            </>}
+          </fieldset>}
+          {error && <p role="alert" className="text-red-700">{error}</p>}
+          {!!draft.id && <div className="flex flex-wrap justify-between gap-2 border-t border-ink/20 pt-3">
+            {!draft.cancelled ? <button disabled={saving} type="button" className="rounded-xl bg-paper-deep p-2" onClick={()=>setAction("cancel")}>Cancelar evento</button>
+              : original && (original.date ? original.date===occurrence : original.dayOfWeek===weekday(new Date(occurrence+"T12:00"))) &&
+                <button disabled={saving} type="button" className="text-cobalt" onClick={()=>submit("cancel")}>Reactivar evento</button>}
+            <button disabled={saving} type="button" className="p-2 text-red-700" onClick={()=>setAction("delete")}>Eliminar</button>
+          </div>}
+          <div className="flex justify-end gap-2">
+            <button disabled={saving} type="button" className={btn} onClick={()=>modal.current?.close()}>Cerrar</button>
+            {!draft.cancelled && <button disabled={saving || (!isAdmin && !draft.customType)} className={btn+" bg-grass text-white"}>{saving?"Guardando…":"Guardar"}</button>}
+          </div>
+        </form>}
+      </dialog>
+      {action && original && <ConfirmDialog
+        title={action==="delete"?"¿Eliminar definitivamente?":"¿Cancelar el evento?"}
+        message={description(original)+". "+(action==="delete"
+          ? (original.date?"Se borrará el evento y su registro.":"Se eliminará este bloque de todas las semanas, incluidas sus cancelaciones.")
+          : "Se marcará como cancelado el "+occurrence.split("-").reverse().join("/")+". Podrás reactivarlo desde el calendario.")}
+        action={action==="delete"?"Eliminar":"Cancelar evento"}
+        onDismiss={()=>setAction(null)}
+        onConfirm={()=>{setAction(null);void submit(action)}}/>}
+      {!grid ? <section className="rounded-3xl border-2 border-ink bg-cream px-4 shadow-hard">
+        {days.map(d=>{
+          const date=keyOf(d);
+          const items=itemsFor(d);
+          return <div key={date} className="flex flex-wrap gap-2 items-start border-b border-dashed border-ink/25 py-3 last:border-0">
+            <button className={"w-32 rounded-xl p-2 text-left text-sm font-bold hover:bg-paper-deep "+(date===keyOf(now)?"bg-tangerine/40":"")} onClick={()=>open(undefined,d)}>
+              {DAY_LABELS[weekday(d)]} {short(d)} ＋
             </button>
-          </form>
-        )}
-        {error && (
-          <p className="mt-2 rounded-xl border-2 border-tomato bg-tomato/10 px-3 py-2 text-sm font-semibold text-tomato">
-            {error}
-          </p>
-        )}
-      </div>
-
+            <div className="grid min-w-[min(100%,230px)] flex-1 gap-2">
+              {!items.length && <p className="py-2 text-sm text-ink/60">Sin eventos</p>}
+              {items.map(b=><button key={b.id} onClick={()=>open(b,d)} className={"flex items-center flex-wrap gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-left text-sm hover:ring-2 "+tone(b)}>
+                <strong>{b.startTime}{!b.date && " – "+b.endTime}</strong>
+                <span className="text-xs font-bold uppercase">{b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal")}</span>
+                <span className="min-w-0 break-words">{b.title && <strong>{b.title} · </strong>}{courseByCode.get(b.courseCode)?.name ?? b.courseCode}</span>
+                <span className="ml-auto text-xs font-bold underline">{b.cancelled?"Cancelado":"Editar"}</span>
+              </button>)}
+            </div>
+          </div>
+        })}
+      </section> : month ? (
+        <section className="overflow-x-auto rounded-2xl border-2 border-ink bg-cream shadow-hard">
+          <div className="grid min-w-[700px] grid-cols-7">
+            {DAY_LABELS.map(l=><div key={l} className="bg-paper-deep py-2 text-center text-sm font-bold">{l}</div>)}
+            {Array.from({length:Math.ceil((weekday(first)+count)/7)*7},(_,i)=>{
+              const d=shift(first,i-weekday(first));
+              const date=keyOf(d);
+              return <div key={date} className={"min-h-24 border-t border-r border-ink/15 p-1.5 "+(date===keyOf(now)?"bg-amber-100/60":d.getMonth()!==first.getMonth()?"bg-ink/5 text-ink/55":"")}>
+                <button onClick={()=>open(undefined,d)} aria-label={"Agendar el "+short(d)} className="flex w-full justify-between rounded-lg px-1 py-0.5 text-xs font-bold hover:bg-paper-deep">
+                  <span>{d.getDate()}{date===keyOf(now)?" · Hoy":""}</span><span>＋</span>
+                </button>
+                {itemsFor(d).map(b=><button key={b.id} title={description(b)} onClick={()=>open(b,d)}
+                  className={"mt-1 block w-full truncate rounded-md px-1.5 py-1 text-left text-xs font-bold text-ink hover:ring-1 "+tone(b)}>
+                  {b.cancelled?"Cancelado · ":""}{b.startTime} {b.customType || b.title || courseByCode.get(b.courseCode)?.name || b.courseCode}
+                  {b.customType && " · "+(b.title||courseByCode.get(b.courseCode)?.name)}
+                </button>)}
+              </div>
+            })}
+          </div>
+        </section>
+      ) : (
       <div className="rounded-3xl border-[2.5px] border-ink bg-cream p-3 shadow-hard sm:p-4">
         <div className="mb-3 flex items-center justify-between gap-3 border-b-2 border-dashed border-ink/30 px-1 pb-3">
-          <span className="text-[11px] font-bold text-ink/50">Tu horario semanal</span>
+          <span className="text-[11px] font-bold text-ink/50">Pulsa un evento para editarlo</span>
           <div className="flex items-center gap-1 rounded-full border-2 border-ink bg-[color:var(--color-paper-deep)] p-0.5 shadow-hard-sm">
             <button
               type="button"
@@ -176,83 +305,40 @@ export default function CalendarioPage() {
           </div>
         </div>
 
-        <div className="overflow-auto" style={{ maxHeight: "70vh" }}>
-          <div style={{ width: natural.w * zoom || undefined, height: natural.h * zoom || undefined }}>
-            <div
-              ref={gridRef}
-              className="flex w-max min-w-[720px]"
-              style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}
-            >
-              <div className="w-14 shrink-0 pt-8">
-                {hours.map((h) => (
-                  <div
-                    key={h}
-                    style={{ height: HOUR_HEIGHT }}
-                    className="border-t border-ink/10 pr-2 text-right text-[11px] font-bold text-ink/40"
-                  >
-                    {String(h).padStart(2, "0")}:00
-                  </div>
-                ))}
-              </div>
-              <div className="grid flex-1 grid-cols-6">
-                {DAY_LABELS.map((label, dayIndex) => (
-                  <div key={label} className="relative border-l border-ink/10">
-                    <div className="flex h-8 items-center justify-center border-b-2 border-ink/20 font-display text-xs font-bold text-ink/60">
-                      {label}
-                    </div>
-                    <div className="relative" style={{ height: gridHeight }}>
-                      {hours.map((h) => (
-                        <div
-                          key={h}
-                          style={{ height: HOUR_HEIGHT }}
-                          className="border-t border-ink/10"
-                        />
-                      ))}
-                      {scheduleBlocks
-                        .filter((b) => b.dayOfWeek === dayIndex)
-                        .map((b) => {
-                          const course = courseByCode.get(b.courseCode);
-                          const area = course ? AREA_INFO[course.area] : null;
-                          const top =
-                            ((timeToMinutes(b.startTime) - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                          const height =
-                            ((timeToMinutes(b.endTime) - timeToMinutes(b.startTime)) / 60) *
-                            HOUR_HEIGHT;
-                          return (
-                            <div
-                              key={b.id}
-                              className="group absolute left-0.5 right-0.5 overflow-hidden rounded-lg border-2 border-ink px-1.5 py-1 shadow-hard-sm"
-                              style={{
-                                top,
-                                height: Math.max(height, 24),
-                                background: area?.bg ?? "var(--color-paper-deep)",
-                                color: area?.text ?? "var(--color-ink)",
-                              }}
-                            >
-                              <p className="truncate text-[10px] font-bold leading-tight">
-                                {course?.name ?? b.courseCode}
-                              </p>
-                              <p className="truncate text-[9px] font-semibold opacity-80">
-                                {b.startTime} - {b.endTime}
-                              </p>
-                              <button
-                                onClick={() => deleteScheduleBlock(b.id)}
-                                aria-label="Quitar del horario"
-                                className="absolute right-0.5 top-0.5 hidden h-4 w-4 items-center justify-center rounded-full bg-cream text-ink group-hover:flex"
-                              >
-                                <IconTrash className="h-2.5 w-2.5" />
-                              </button>
-                            </div>
-                          );
-                        })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
+        <div className="overflow-auto max-h-[68vh]">
+          <div className="grid min-w-[720px]" style={{width:Math.max(100,zoom*100)+"%",gridTemplateColumns:"52px repeat(7,minmax(0,1fr))"}}>
+            <div className="sticky top-0 z-10 bg-cream"/>
+            {days.map(d=><button key={keyOf(d)} onClick={()=>open(undefined,d)}
+              className={"sticky top-0 z-10 border-b border-ink/20 py-2 text-xs font-bold hover:bg-paper-deep "+(keyOf(now)===keyOf(d)?"bg-cobalt text-white hover:text-ink":"bg-cream")}>
+              {DAY_LABELS[weekday(d)]} {d.getDate()} ＋
+            </button>)}
+            {days.some(d=>itemsFor(d).some(b=>b.date)) && <>
+              <span className="py-2 text-[10px] font-bold">Avisos</span>
+              {days.map(d=><div key={keyOf(d)} className="border-l border-ink/10 p-1">
+                {itemsFor(d).filter(b=>b.date).map(b=><button key={b.id} title={description(b)} onClick={()=>open(b,d)}
+                  className={"mb-1 block w-full truncate rounded-md p-1 text-left text-xs font-bold "+tone(b)}>{b.cancelled?"Cancelado · ":""}{b.startTime} {b.title}</button>)}
+              </div>)}
+            </>}
+            <div>{hours.map(h=><div key={h} style={{height:rowHeight}} className="border-t border-ink/15 text-xs font-bold text-ink/60">{String(h).padStart(2,"0")}:00</div>)}</div>
+            {days.map(d=><div key={keyOf(d)} className="relative border-l border-ink/15">
+              {hours.map(h=><div key={h} style={{height:rowHeight}} className="border-t border-ink/15"/>)}
+              {itemsFor(d).filter(b=>!b.date).map(b=>{
+                const start=timeToMinutes(b.startTime);
+                const course=courseByCode.get(b.courseCode);
+                return <button key={b.id} onClick={()=>open(b,d)} title={description(b)}
+                  className={"absolute inset-x-0.5 overflow-hidden rounded-lg border border-ink p-1 text-left text-xs font-bold hover:ring-2 "+tone(b)}
+                  style={{top:(start/60-startHour)*rowHeight,height:Math.max(16,(timeToMinutes(b.endTime)-start)*rowHeight/60),
+                    backgroundColor:course&&!b.cancelled&&!b.customType?AREA_INFO[course.area]?.bg:undefined}}>
+                  {b.cancelled && <span className="block text-red-800">Cancelado</span>}
+                  {b.customType && <span className="block truncate">{b.customType}</span>}
+                  <span className="block truncate">{course?.name??b.courseCode}</span>
+                  {b.startTime} – {b.endTime}
+                </button>
+              })}
+            </div>)}
           </div>
         </div>
-      </div>
+      </div>)}
     </div>
   );
 }

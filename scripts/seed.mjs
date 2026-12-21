@@ -303,6 +303,23 @@ async function main() {
     )
   `;
 
+  await sql`ALTER TABLE schedule_blocks
+  ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'class' CHECK (kind IN ('class','task','exam')),
+  ADD COLUMN IF NOT EXISTS title TEXT,
+  ADD COLUMN IF NOT EXISTS event_date DATE;`;
+
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS event_types TEXT[] NOT NULL DEFAULT '{}'`;
+  await sql`ALTER TABLE schedule_blocks ADD COLUMN IF NOT EXISTS custom_type TEXT`;
+
+  await sql`ALTER TABLE schedule_blocks ADD COLUMN IF NOT EXISTS cancellations JSONB NOT NULL DEFAULT '{}'`;
+
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin'))`;
+  await sql`CREATE TABLE IF NOT EXISTS app_sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TIMESTAMPTZ NOT NULL
+  )`;
+
   const totalCourses = CAREER_COURSE_LISTS.reduce((sum, c) => sum + c.list.length, 0);
   console.log(`Insertando ${totalCourses} materias...`);
   for (const { career, list } of CAREER_COURSE_LISTS) {
