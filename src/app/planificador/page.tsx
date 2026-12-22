@@ -15,6 +15,7 @@ import {
   minutesToTime,
   sortSchedules,
   timeToMinutes,
+  type BlockedWindow,
   type PlannerData,
   type PlannerGroup,
   type PlannerSavedOption,
@@ -74,6 +75,13 @@ export default function PlanificadorPage() {
   const [courseToAdd, setCourseToAdd] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("fewest-days");
   const [comboIndex, setComboIndex] = useState(0);
+  const [blockedWindow, setBlockedWindow] = useState<BlockedWindow>({
+    enabled: false,
+    days: [0, 1, 2, 3, 4],
+    startTime: "08:00",
+    endTime: "17:00",
+  });
+  const [showCustomBlock, setShowCustomBlock] = useState(false);
   const [activeOptionId, setActiveOptionId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
@@ -167,7 +175,10 @@ export default function PlanificadorPage() {
     [enabledCourses, courseByCode]
   );
 
-  const generated = useMemo(() => generateCombinations(data.courses, 120), [data.courses]);
+  const generated = useMemo(
+    () => generateCombinations(data.courses, 120, blockedWindow),
+    [data.courses, blockedWindow]
+  );
   const sortedSchedules = useMemo(
     () => sortSchedules(generated.schedules, sortMode),
     [generated.schedules, sortMode]
@@ -707,6 +718,144 @@ export default function PlanificadorPage() {
         </div>
       ) : tab === "combinations" ? (
         <div className="space-y-4">
+          <section className={panel} aria-labelledby="blocked-filter-title">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="blocked-filter-title" className="font-display text-sm font-bold">
+                  Filtro de franja bloqueada
+                </h2>
+                <p className="text-xs font-semibold text-ink/60">
+                  Excluye grupos que tengan clase en horas en las que no puedes estudiar.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  aria-pressed={!blockedWindow.enabled}
+                  onClick={() => {
+                    setBlockedWindow((prev) => ({ ...prev, enabled: false }));
+                    setShowCustomBlock(false);
+                    setComboIndex(0);
+                  }}
+                  className={
+                    "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
+                    (!blockedWindow.enabled ? "bg-ink text-cream shadow-hard-sm" : "bg-white hover:bg-paper-deep")
+                  }
+                >
+                  Sin filtro
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={
+                    blockedWindow.enabled &&
+                    blockedWindow.startTime === "08:00" &&
+                    blockedWindow.endTime === "17:00" &&
+                    blockedWindow.days.join(",") === "0,1,2,3,4"
+                  }
+                  onClick={() => {
+                    setBlockedWindow({
+                      enabled: true,
+                      days: [0, 1, 2, 3, 4],
+                      startTime: "08:00",
+                      endTime: "17:00",
+                    });
+                    setComboIndex(0);
+                  }}
+                  className={
+                    "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
+                    (blockedWindow.enabled &&
+                    blockedWindow.startTime === "08:00" &&
+                    blockedWindow.endTime === "17:00" &&
+                    blockedWindow.days.join(",") === "0,1,2,3,4"
+                      ? "bg-cobalt text-cream shadow-hard-sm"
+                      : "bg-white hover:bg-paper-deep")
+                  }
+                >
+                  Sin 8:00–17:00 (L–V)
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={showCustomBlock}
+                  onClick={() => {
+                    setShowCustomBlock((v) => !v);
+                    if (!blockedWindow.enabled) {
+                      setBlockedWindow((prev) => ({ ...prev, enabled: true }));
+                      setComboIndex(0);
+                    }
+                  }}
+                  className={
+                    "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
+                    (showCustomBlock ? "bg-paper-deep shadow-hard-sm" : "bg-white hover:bg-paper-deep")
+                  }
+                >
+                  Personalizar
+                </button>
+              </div>
+            </div>
+
+            {showCustomBlock && (
+              <div className="mt-3 grid gap-3 rounded-2xl border-2 border-ink/15 bg-white/80 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div>
+                  <p className="mb-1.5 text-xs font-bold text-ink/70">Días bloqueados</p>
+                  <div className="grid grid-cols-7 gap-1">
+                    {DAY_LABELS.map((label, dayIdx) => {
+                      const active = blockedWindow.days.includes(dayIdx);
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => {
+                            const nextDays = active
+                              ? blockedWindow.days.filter((d) => d !== dayIdx)
+                              : [...blockedWindow.days, dayIdx].sort((a, b) => a - b);
+                            setBlockedWindow((prev) => ({
+                              ...prev,
+                              enabled: true,
+                              days: nextDays,
+                            }));
+                            setComboIndex(0);
+                          }}
+                          className={
+                            "rounded-lg border-2 border-ink py-1.5 text-xs font-bold " +
+                            (active ? "bg-tomato text-cream" : "bg-white text-ink")
+                          }
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <SchedulePicker
+                    label="Desde"
+                    value={blockedWindow.startTime}
+                    onChange={(startTime) => {
+                      setBlockedWindow((prev) => ({ ...prev, enabled: true, startTime }));
+                      setComboIndex(0);
+                    }}
+                  />
+                  <SchedulePicker
+                    label="Hasta"
+                    value={blockedWindow.endTime}
+                    onChange={(endTime) => {
+                      setBlockedWindow((prev) => ({ ...prev, enabled: true, endTime }));
+                      setComboIndex(0);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {blockedWindow.enabled && blockedWindow.days.length > 0 && (
+              <p className="mt-2 text-xs font-bold text-cobalt">
+                Filtro activo: sin clases de {blockedWindow.startTime} a {blockedWindow.endTime} (
+                {blockedWindow.days.map((d) => DAY_LABELS[d]).join(", ")})
+              </p>
+            )}
+          </section>
+
           {generated.missingGroupCodes.length > 0 && (
             <div className="rounded-2xl border-2 border-ink bg-amber-100 px-4 py-3 text-xs font-bold text-amber-950">
               Materias activas sin grupos (no entran aún en las combinaciones):{" "}
@@ -739,22 +888,65 @@ export default function PlanificadorPage() {
               ) : (
                 <div className="space-y-3">
                   <h2 className="font-display text-base font-bold text-red-800">
-                    No hay combinaciones sin cruces con los grupos actuales
+                    {generated.blockedOutCodes.length > 0
+                      ? "Algunas materias activas no tienen grupos fuera de tu franja bloqueada"
+                      : "No hay combinaciones sin cruces con los grupos actuales"}
                   </h2>
-                  <p className="text-sm font-semibold text-ink/75">
-                    Todas las combinaciones posibles entre tus materias activas tienen al menos un
-                    choque de horario.
-                  </p>
-                  {generated.blockingPairs.length > 0 && (
-                    <ul className="list-disc space-y-1 pl-5 text-sm font-bold text-red-800">
-                      {generated.blockingPairs.map(({ codeA, codeB }) => (
-                        <li key={`${codeA}-${codeB}`}>
-                          Cruce inevitable entre{" "}
-                          {courseByCode.get(codeA)?.name ?? codeA} y{" "}
-                          {courseByCode.get(codeB)?.name ?? codeB}
-                        </li>
-                      ))}
-                    </ul>
+                  {generated.blockedOutCodes.length > 0 ? (
+                    <>
+                      <p className="text-sm font-semibold text-ink/75">
+                        Estas materias solo tienen horarios dentro de la franja bloqueada. Puedes
+                        desactivarlas para ver combinaciones con las demás:
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {generated.blockedOutCodes.map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => handleToggleCourse(code)}
+                            className="rounded-xl border-2 border-ink bg-amber-100 px-3 py-1.5 text-xs font-bold text-ink hover:bg-amber-200"
+                          >
+                            Excluir {courseByCode.get(code)?.name ?? code}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm font-semibold text-ink/75">
+                        Todas las combinaciones posibles entre tus materias activas tienen al menos
+                        un choque de horario.
+                      </p>
+                      {generated.blockingPairs.length > 0 && (
+                        <div className="space-y-2">
+                          <ul className="list-disc space-y-1 pl-5 text-sm font-bold text-red-800">
+                            {generated.blockingPairs.map(({ codeA, codeB }) => (
+                              <li key={`${codeA}-${codeB}`}>
+                                Cruce inevitable entre{" "}
+                                {courseByCode.get(codeA)?.name ?? codeA} y{" "}
+                                {courseByCode.get(codeB)?.name ?? codeB}
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {[
+                              ...new Set(
+                                generated.blockingPairs.flatMap((p) => [p.codeA, p.codeB])
+                              ),
+                            ].map((code) => (
+                              <button
+                                key={code}
+                                type="button"
+                                onClick={() => handleToggleCourse(code)}
+                                className="rounded-xl border-2 border-ink bg-amber-100 px-3 py-1.5 text-xs font-bold text-ink hover:bg-amber-200"
+                              >
+                                Excluir {courseByCode.get(code)?.name ?? code}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                   <div className="flex flex-wrap gap-2 pt-1">
                     <button

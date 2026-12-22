@@ -67,6 +67,13 @@ export interface GeneratedSchedule {
 
 export type SortMode = "fewest-days" | "fewest-gaps" | "latest-start" | "earliest-end";
 
+export interface BlockedWindow {
+  enabled: boolean;
+  days: number[]; // 0 = Lun ... 6 = Dom
+  startTime: string;
+  endTime: string;
+}
+
 export const EMPTY_PLANNER: PlannerData = { courses: [], options: [] };
 export const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -94,6 +101,23 @@ export function groupsConflict(a: PlannerGroup, b: PlannerGroup): boolean {
     }
   }
   return false;
+}
+
+export function groupHitsBlockedWindow(
+  group: PlannerGroup,
+  blocked?: BlockedWindow | null
+): boolean {
+  if (!blocked || !blocked.enabled || blocked.days.length === 0) return false;
+  if (!TIME_RE.test(blocked.startTime) || !TIME_RE.test(blocked.endTime)) return false;
+  const bStart = timeToMinutes(blocked.startTime);
+  const bEnd = timeToMinutes(blocked.endTime);
+  if (bEnd <= bStart) return false;
+  return group.slots.some(
+    (s) =>
+      blocked.days.includes(s.dayOfWeek) &&
+      timeToMinutes(s.startTime) < bEnd &&
+      bStart < timeToMinutes(s.endTime)
+  );
 }
 
 export function formatGroupSlots(slots: PlannerSlot[]): string {
@@ -215,24 +239,53 @@ export function buildScheduleBlocks(
 
 export function generateCombinations(
   courses: PlannerCourse[],
-  limit = 120
+  limit = 120,
+  blocked?: BlockedWindow | null
 ): {
   schedules: GeneratedSchedule[];
   truncated: boolean;
   missingGroupCodes: string[];
+  blockedOutCodes: string[];
   blockingPairs: Array<{ codeA: string; codeB: string }>;
 } {
   const enabled = courses.filter((c) => c.enabled);
   const missingGroupCodes = enabled
     .filter((c) => c.groups.length === 0)
     .map((c) => c.courseCode);
-  const active = enabled
+
+  const filteredByWindow = enabled
     .filter((c) => c.groups.length > 0)
+    .map((c) => ({
+      ...c,
+      groups: c.groups.filter((g) => !groupHitsBlockedWindow(g, blocked)),
+    }));
+
+  const blockedOutCodes = filteredByWindow
+    .filter((c) => c.groups.length === 0)
+    .map((c) => c.courseCode);
+
+  if (blockedOutCodes.length > 0) {
+    return {
+      schedules: [],
+      truncated: false,
+      missingGroupCodes,
+      blockedOutCodes,
+      blockingPairs: [],
+    };
+  }
+
+  const active = filteredByWindow
     // Ordenar primero las materias con menos grupos reduce el árbol de búsqueda.
     .sort((a, b) => a.groups.length - b.groups.length);
 
   if (active.length === 0) {
-    return { schedules: [], truncated: false, missingGroupCodes, blockingPairs: [] };
+    return {
+      schedules: [],
+      truncated: false,
+      missingGroupCodes,
+      blockedOutCodes: [],
+      blockingPairs: [],
+    };
   }
 
   const schedules: GeneratedSchedule[] = [];
@@ -303,7 +356,7 @@ export function generateCombinations(
     }
   }
 
-  return { schedules, truncated, missingGroupCodes, blockingPairs };
+  return { schedules, truncated, missingGroupCodes, blockedOutCodes: [], blockingPairs };
 }
 
 export function sortSchedules(schedules: GeneratedSchedule[], mode: SortMode): GeneratedSchedule[] {
