@@ -4,6 +4,7 @@ import { fileURLToPath } from "url";
 import path from "path";
 import { migrateEventTypes } from "./migrate-event-types.mjs";
 import { migrateEvaluation } from "./migrate-evaluation.mjs";
+import { migratePlanner } from "./migrate-planner.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.join(__dirname, "..", ".env.local");
@@ -323,6 +324,7 @@ async function main() {
   )`;
   await migrateEventTypes(sql);
   await migrateEvaluation(sql);
+  await migratePlanner(sql);
 
   const totalCourses = CAREER_COURSE_LISTS.reduce((sum, c) => sum + c.list.length, 0);
   console.log(`Insertando ${totalCourses} materias...`);

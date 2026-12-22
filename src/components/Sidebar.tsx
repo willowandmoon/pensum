@@ -10,6 +10,7 @@ import {
   IconCalendar,
   IconChart,
   IconLogout,
+  IconPlanner,
   IconSettings,
 } from "./doodles";
 
@@ -17,7 +18,8 @@ const NAV = [
   { href: "/", label: "Pensum", shortLabel: "Pensum", icon: IconBoard },
   { href: "/materias", label: "Mis materias", shortLabel: "Materias", icon: IconBook },
   { href: "/estadisticas", label: "Estadísticas", shortLabel: "Stats", icon: IconChart },
-  { href: "/calendario", label: "Calendario", shortLabel: "Calendario", icon: IconCalendar },
+  { href: "/calendario", label: "Calendario", shortLabel: "Horario", icon: IconCalendar },
+  { href: "/planificador", label: "Planificador", shortLabel: "Plan", icon: IconPlanner },
   { href: "/ajustes", label: "Ajustes", shortLabel: "Ajustes", icon: IconSettings },
 ];
 
@@ -93,7 +95,7 @@ export default function Sidebar() {
       </header>
 
       {/* barra de navegación fija abajo en móvil/tablet */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t-[3px] border-ink bg-cream/95 shadow-hard backdrop-blur lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t-[3px] border-ink bg-cream/95 shadow-hard backdrop-blur lg:hidden">
         {NAV.map(({ href, label, shortLabel, icon: Icon }) => {
           const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
           return (

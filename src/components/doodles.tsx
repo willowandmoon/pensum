@@ -149,6 +149,19 @@ export function IconCalendar(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** ícono de navegación: planificador de horarios */
+export function IconPlanner(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" stroke="currentColor" strokeWidth="2" />
+      <path d="M9 4v16M15 4v16" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 2" />
+      <rect x="5" y="7" width="3" height="5" rx="0.8" fill="currentColor" />
+      <rect x="10.5" y="10" width="3" height="6" rx="0.8" fill="currentColor" />
+      <rect x="16" y="7" width="3" height="4" rx="0.8" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** ícono de navegación: ajustes */
 export function IconSettings(props: SVGProps<SVGSVGElement>) {
   return (
