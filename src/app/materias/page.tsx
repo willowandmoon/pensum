@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import EvaluationSetup from "@/components/EvaluationSetup";
 import EditGradeDialog from "@/components/EditGradeDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -22,6 +22,25 @@ export default function MateriasPage() {
   const { courses, statuses, lockedCodes, grades } = useApp();
   const [selected, setSelected] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const listScrollY = useRef(0);
+
+  function handleSelect(code: string) {
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 1024;
+    if (isMobile && !selected) {
+      listScrollY.current = window.scrollY;
+    }
+    setSelected(code);
+    if (isMobile) {
+      window.scrollTo({ top: 0 });
+    }
+  }
+
+  function handleBack() {
+    setSelected(null);
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: listScrollY.current });
+    });
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -48,7 +67,7 @@ export default function MateriasPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
-      <div className="mb-5">
+      <div className={selectedCourse ? "mb-5 hidden lg:block" : "mb-5"}>
         <h1 className="font-display text-xl font-bold text-ink">Mis materias</h1>
         <p className="text-xs font-semibold text-ink/60">
           Elige una materia para llevar el registro de tus notas.
@@ -56,7 +75,12 @@ export default function MateriasPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[320px_1fr]">
-        <div className="flex max-h-[75vh] flex-col rounded-3xl border-[2.5px] border-ink bg-cream shadow-hard">
+        <div
+          className={[
+            "flex-col rounded-3xl border-[2.5px] border-ink bg-cream shadow-hard lg:flex lg:max-h-[75vh]",
+            selectedCourse ? "hidden" : "flex",
+          ].join(" ")}
+        >
           <div className="border-b-2 border-dashed border-ink/30 p-3">
             <input
               value={search}
@@ -65,7 +89,7 @@ export default function MateriasPage() {
               className="w-full rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm font-semibold text-ink placeholder-ink/40 outline-none focus:bg-white"
             />
           </div>
-          <div className="flex-1 overflow-y-auto p-3">
+          <div className="p-3 lg:flex-1 lg:overflow-y-auto">
             {grouped.map(([level, list]) => (
               <div key={level} className="mb-3">
                 <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wide text-ink/40">
@@ -81,8 +105,9 @@ export default function MateriasPage() {
                     return (
                       <button
                         key={course.code}
+                        type="button"
                         title={course.name}
-                        onClick={() => setSelected(course.code)}
+                        onClick={() => handleSelect(course.code)}
                         className={[
                           "flex w-full items-center gap-2 rounded-xl border-2 px-2.5 py-2 text-left transition",
                           active
@@ -106,6 +131,9 @@ export default function MateriasPage() {
                         >
                           {state.label}
                         </span>
+                        <span aria-hidden="true" className="text-base font-bold text-ink/40 lg:hidden">
+                          ›
+                        </span>
                       </button>
                     );
                   })}
@@ -120,15 +148,24 @@ export default function MateriasPage() {
           </div>
         </div>
 
-        <div>
+        <div className={selectedCourse ? "block" : "hidden lg:block"}>
           {selectedCourse ? (
-            <CourseDetail
-              key={selectedCourse.code}
-              course={selectedCourse}
-              status={statuses[selectedCourse.code] ?? "pending"}
-              locked={lockedCodes.has(selectedCourse.code)}
-              grades={selectedGrades}
-            />
+            <>
+              <button
+                type="button"
+                onClick={handleBack}
+                className="mb-4 inline-flex items-center gap-2 rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm font-bold shadow-hard-sm hover:bg-paper-deep lg:hidden"
+              >
+                <span aria-hidden="true">←</span> Todas las materias
+              </button>
+              <CourseDetail
+                key={selectedCourse.code}
+                course={selectedCourse}
+                status={statuses[selectedCourse.code] ?? "pending"}
+                locked={lockedCodes.has(selectedCourse.code)}
+                grades={selectedGrades}
+              />
+            </>
           ) : (
             <div className="flex h-full min-h-[300px] items-center justify-center rounded-3xl border-[2.5px] border-dashed border-ink/30 bg-cream/50 p-8 text-center">
               <p className="font-semibold text-ink/50">

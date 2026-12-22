@@ -44,12 +44,67 @@ export default function CalendarioPage() {
   const selectedType = eventTypes.find(type => type.id === draft?.eventTypeId);
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [dayWindowStart, setDayWindowStart] = useState(() => Math.min(weekday(new Date()), 4));
   const modal = useRef<HTMLDialogElement>(null);
+  const monthScrollRef = useRef<HTMLElement>(null);
+  const weekScrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const month = view === "Mes";
+  const todayStartCol = Math.min(weekday(now), 4);
+
+  function getActiveScrollContainer(): HTMLElement | null {
+    return month ? monthScrollRef.current : weekScrollRef.current;
+  }
+
+  function getDayColWidth(container: HTMLElement, isWeek: boolean) {
+    return (container.scrollWidth - (isWeek ? 52 : 0)) / 7;
+  }
+
+  function scrollToDayCol(col: number, behavior: ScrollBehavior = "auto") {
+    const container = getActiveScrollContainer();
+    if (!container) return;
+    const clamped = Math.min(4, Math.max(0, col));
+    const colWidth = getDayColWidth(container, !month);
+    if (colWidth <= 0) return;
+    container.scrollTo({ left: Math.round(clamped * colWidth), behavior });
+    setDayWindowStart(clamped);
+  }
+
+  function handleHorizontalScroll(container: HTMLElement, isWeek: boolean) {
+    if (!isMobile) return;
+    const colWidth = getDayColWidth(container, isWeek);
+    if (colWidth <= 0) return;
+    const col = Math.min(4, Math.max(0, Math.round(container.scrollLeft / colWidth)));
+    setDayWindowStart(col);
+  }
+
+  function shiftMobileDays(delta: number) {
+    scrollToDayCol(dayWindowStart + delta, "smooth");
+  }
+
+  useEffect(() => {
+    if (!isMobile || !grid) return;
+    const frame = requestAnimationFrame(() => {
+      const container = month ? monthScrollRef.current : weekScrollRef.current;
+      if (!container) return;
+      const colWidth = (container.scrollWidth - (!month ? 52 : 0)) / 7;
+      if (colWidth <= 0) return;
+      container.scrollTo({ left: Math.round(todayStartCol * colWidth), behavior: "auto" });
+      setDayWindowStart(todayStartCol);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isMobile, month, grid, todayStartCol]);
   const first = month ? new Date(cursor.getFullYear(),cursor.getMonth(),1,12) : shift(cursor,-weekday(cursor));
   const count = month ? new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate() : 7;
   const days = Array.from({length:count},(_,i)=>shift(first,i));
@@ -150,12 +205,38 @@ export default function CalendarioPage() {
           {["Lista","Cuadrícula"].map((v,i)=><button key={v} aria-pressed={grid===!!i} className={btn+(grid===!!i?" bg-cobalt text-white":" bg-cream")} onClick={()=>setGrid(!!i)}>{v}</button>)}
         </div>
         {<div className="flex flex-wrap items-center gap-2 text-sm font-bold">
-          <button className={btn} onClick={()=>setCursor(new Date())}>Hoy</button>
+          <button className={btn} onClick={()=>{setCursor(new Date()); if (isMobile && grid) scrollToDayCol(todayStartCol, "smooth")}}>Hoy</button>
           <button aria-label="Anterior" className={btn} onClick={()=>navigate(-1)}>‹</button>
           <span aria-live="polite">{month ? first.toLocaleDateString("es-CO",{month:"long",year:"numeric"}) : short(first)+" – "+short(days[6])+" "+days[6].getFullYear()}</span>
           <button aria-label="Siguiente" className={btn} onClick={()=>navigate(1)}>›</button>
         </div>}
       </div>
+      {grid && (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border-2 border-ink bg-cream px-2.5 py-1.5 text-xs font-bold shadow-hard-sm md:hidden">
+          <button
+            type="button"
+            aria-label="Ver días anteriores"
+            disabled={dayWindowStart <= 0}
+            onClick={() => shiftMobileDays(-2)}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-ink bg-paper-deep text-sm font-bold disabled:opacity-35"
+          >
+            ‹
+          </button>
+          <span className="text-center text-ink">
+            {DAY_LABELS[dayWindowStart]} – {DAY_LABELS[dayWindowStart + 2]}
+            <span className="ml-1.5 font-semibold text-ink/55">· desliza</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Ver días siguientes"
+            disabled={dayWindowStart >= 4}
+            onClick={() => shiftMobileDays(2)}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border-2 border-ink bg-paper-deep text-sm font-bold disabled:opacity-35"
+          >
+            ›
+          </button>
+        </div>
+      )}
       <dialog ref={modal} onCancel={e=>{if(saving)e.preventDefault()}} className="m-auto w-[min(92vw,460px)] rounded-3xl border-2 border-ink bg-cream p-5 shadow-hard backdrop:bg-black/40">
         {draft && <form className="grid gap-3 text-sm font-bold" onSubmit={e=>{e.preventDefault();void submit()}}>
           <h2 className="font-display text-xl">{draft.cancelled?"Evento cancelado":draft.id?"Editar evento":"Nuevo evento"}</h2>
@@ -256,9 +337,16 @@ export default function CalendarioPage() {
           </div>
         })}
       </section> : month ? (
-        <section className="overflow-x-auto rounded-2xl border-2 border-ink bg-cream shadow-hard">
-          <div className="grid min-w-[700px] grid-cols-7">
-            {DAY_LABELS.map(l=><div key={l} className="bg-paper-deep py-2 text-center text-sm font-bold">{l}</div>)}
+        <section
+          ref={monthScrollRef}
+          onScroll={(e) => handleHorizontalScroll(e.currentTarget, false)}
+          className="overflow-x-auto snap-x snap-proximity rounded-2xl border-2 border-ink bg-cream shadow-hard md:snap-none"
+        >
+          <div
+            className="grid grid-cols-7 md:min-w-[700px]"
+            style={isMobile ? { width: "calc(100% * 7 / 3)" } : undefined}
+          >
+            {DAY_LABELS.map(l=><div key={l} className="snap-start bg-paper-deep py-2 text-center text-sm font-bold">{l}</div>)}
             {Array.from({length:Math.ceil((weekday(first)+count)/7)*7},(_,i)=>{
               const d=shift(first,i-weekday(first));
               const date=keyOf(d);
@@ -309,21 +397,33 @@ export default function CalendarioPage() {
           </div>
         </div>
 
-        <div className="overflow-auto max-h-[68vh]">
-          <div className="grid min-w-[720px]" style={{width:Math.max(100,zoom*100)+"%",gridTemplateColumns:"52px repeat(7,minmax(0,1fr))"}}>
-            <div className="sticky top-0 z-10 bg-cream"/>
+        <div
+          ref={weekScrollRef}
+          onScroll={(e) => handleHorizontalScroll(e.currentTarget, true)}
+          className="max-h-[68vh] overflow-auto snap-x snap-proximity scroll-pl-[52px] md:snap-none md:scroll-pl-0"
+        >
+          <div
+            className="grid md:min-w-[720px]"
+            style={{
+              width: isMobile
+                ? `calc(52px + (100% - 52px) * ${(7 / 3) * Math.max(1, zoom)})`
+                : Math.max(100, zoom * 100) + "%",
+              gridTemplateColumns: "52px repeat(7,minmax(0,1fr))",
+            }}
+          >
+            <div className="sticky top-0 left-0 z-30 bg-cream"/>
             {days.map(d=><button key={keyOf(d)} onClick={()=>open(undefined,d)}
-              className={"sticky top-0 z-10 border-b border-ink/20 py-2 text-xs font-bold hover:bg-paper-deep "+(keyOf(now)===keyOf(d)?"bg-cobalt text-white hover:text-ink":"bg-cream")}>
+              className={"sticky top-0 z-10 snap-start border-b border-ink/20 py-2 text-xs font-bold hover:bg-paper-deep "+(keyOf(now)===keyOf(d)?"bg-cobalt text-white hover:text-ink":"bg-cream")}>
               {DAY_LABELS[weekday(d)]} {d.getDate()} ＋
             </button>)}
             {days.some(d=>itemsFor(d).some(b=>b.date)) && <>
-              <span className="py-2 text-[10px] font-bold">Avisos</span>
+              <span className="sticky left-0 z-20 bg-cream py-2 text-[10px] font-bold">Avisos</span>
               {days.map(d=><div key={keyOf(d)} className="border-l border-ink/10 p-1">
                 {itemsFor(d).filter(b=>b.date).map(b=><button key={b.id} title={description(b)} onClick={()=>open(b,d)}
                   className={"mb-1 block w-full truncate rounded-md p-1 text-left text-xs font-bold "+tone(b)}>{b.cancelled?"Cancelado · ":""}{b.startTime} {b.title}</button>)}
               </div>)}
             </>}
-            <div>{hours.map(h=><div key={h} style={{height:rowHeight}} className="border-t border-ink/15 text-xs font-bold text-ink/60">{String(h).padStart(2,"0")}:00</div>)}</div>
+            <div className="sticky left-0 z-20 bg-cream">{hours.map(h=><div key={h} style={{height:rowHeight}} className="border-t border-ink/15 text-xs font-bold text-ink/60">{String(h).padStart(2,"0")}:00</div>)}</div>
             {days.map(d=><div key={keyOf(d)} className="relative border-l border-ink/15">
               {hours.map(h=><div key={h} style={{height:rowHeight}} className="border-t border-ink/15"/>)}
               {itemsFor(d).filter(b=>!b.date).map(b=>{
