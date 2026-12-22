@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 
@@ -6,6 +7,11 @@ import { sessionUser } from "@/lib/session";
 const unauthorized = () => NextResponse.json({error:"Vuelve a iniciar sesión."},{status:401});
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+async function listEventTypes() {
+  return sql`SELECT id, name, kind FROM event_type_catalog
+    WHERE active ORDER BY CASE id WHEN 'class' THEN 0 WHEN 'task' THEN 1 WHEN 'exam' THEN 2 ELSE 3 END, name`;
+}
 
 export async function GET(req: NextRequest) {
   const account = await sessionUser();
@@ -18,16 +24,19 @@ export async function GET(req: NextRequest) {
   const userId = account.id;
 
   const rows = await sql`
-    SELECT cancellations, custom_type, kind, title, event_date::text, id, course_code, day_of_week, start_time, end_time
-    FROM schedule_blocks
-    WHERE user_id = ${userId}
+    SELECT b.id, b.cancellations, b.custom_type, b.event_type_id, b.kind, b.title,
+      b.event_date::text, b.course_code, b.day_of_week, b.start_time, b.end_time, t.name AS type_name
+    FROM schedule_blocks b
+    LEFT JOIN event_type_catalog t ON t.id=b.event_type_id
+    WHERE b.user_id = ${userId}
     ORDER BY day_of_week ASC, start_time ASC
   `;
 
   const blocks = rows.map((r) => ({
     cancellations: r.cancellations,
     id: r.id,
-    customType: r.custom_type ?? "",
+    eventTypeId: r.event_type_id ?? "",
+    customType: r.type_name ?? r.custom_type ?? "",
     kind: r.kind,
     title: r.title ?? "",
     date: r.event_date ?? "",
@@ -37,39 +46,42 @@ export async function GET(req: NextRequest) {
     endTime: r.end_time,
   }));
 
-  const [user] = await sql`SELECT event_types FROM users WHERE id=${userId}`;
-  return NextResponse.json({ blocks, isAdmin: account.role === "admin", eventTypes: user.event_types });
+  return NextResponse.json({ blocks, isAdmin: account.role === "admin", eventTypes: await listEventTypes() });
 }
 
 export async function PUT(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const account = await sessionUser();
   if (!account || body?.email !== account.email) return unauthorized();
-  if (account.role !== "admin") return NextResponse.json({error:"Solo admin puede eliminar eventos."},{status:403});
-  const name = typeof body.name === "string" ? body.name.trim().replace(/\\s+/g," ") : "";
-  const previous = typeof body.previous === "string" ? body.previous : "";
+  if (account.role !== "admin") {
+    return NextResponse.json({ error: "Solo admin puede gestionar tipos." }, { status: 403 });
+  }
+
+  const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g, " ") : "";
+  const id = typeof body.previous === "string" ? body.previous : "";
   const remove = body.name === null;
-  if ((!remove && (!name || name.length > 40)) || (remove && !previous))
-    return NextResponse.json({error:"Nombre inválido."},{status:400});
-  const oldValue = previous.startsWith("builtin:") ? "@"+previous.slice(8) : previous;
-  const newValue = name.startsWith("builtin:") ? "@"+name.slice(8) : name;
-  const [row] = await sql`
-    WITH changed AS (
-      UPDATE users SET event_types=CASE
-        WHEN ${remove} THEN array_remove(event_types,${oldValue}::text)
-        WHEN ${previous}::text<>'' THEN array_replace(event_types,${oldValue}::text,${newValue}::text)
-        ELSE array_append(event_types,${newValue}::text) END
-      WHERE email=${account.email}
-        AND (${previous}::text='' OR ${oldValue}=ANY(event_types))
-        AND NOT EXISTS (SELECT 1 FROM unnest(event_types) t WHERE t<>${oldValue}
-          AND lower(trim(leading '@' from t))=lower(${name}))
-      RETURNING id,event_types
-    ), updated AS (
-      UPDATE schedule_blocks b SET custom_type=${name}
-      FROM changed c WHERE b.user_id=c.id AND ${previous}::text<>'' AND b.custom_type=${oldValue}
-    ) SELECT event_types FROM changed`;
-  if (!row) return NextResponse.json({error:"Nombre duplicado o tipo inexistente."},{status:409});
-  return NextResponse.json({eventTypes:row.event_types.map((x:string)=>x.startsWith("@")?"builtin:"+x.slice(1):x),name});
+  if ((!remove && (!name || name.length > 40)) || (remove && !id)) {
+    return NextResponse.json({ error: "Escribe un nombre válido de hasta 40 caracteres." }, { status: 400 });
+  }
+
+  try {
+    const rows = remove
+      ? await sql`UPDATE event_type_catalog SET active=false WHERE id=${id} AND active RETURNING id`
+      : id
+        ? await sql`UPDATE event_type_catalog SET name=${name} WHERE id=${id} AND active RETURNING id`
+        : await sql`INSERT INTO event_type_catalog (id, name)
+            VALUES (${randomUUID()}, ${name}) RETURNING id`;
+    if (!rows.length) {
+      return NextResponse.json({ error: "El tipo ya no está disponible." }, { status: 404 });
+    }
+    return NextResponse.json({ eventTypes: await listEventTypes() });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      return NextResponse.json({ error: "Ya existe un tipo con ese nombre." }, { status: 409 });
+    }
+    console.error("Error al guardar tipo de evento", error);
+    return NextResponse.json({ error: "No se pudo guardar el tipo. Intenta de nuevo." }, { status: 500 });
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -90,7 +102,7 @@ export async function POST(req: NextRequest) {
       UPDATE schedule_blocks SET cancellations = CASE WHEN ${cancelled}
         THEN cancellations || jsonb_build_object(${occurrence}::text, jsonb_build_object(
           'kind', kind, 'courseCode', course_code, 'title', coalesce(title,''),
-          'customType', coalesce(custom_type,''), 'startTime', start_time, 'endTime', end_time,
+          'customType', coalesce((SELECT name FROM event_type_catalog WHERE id=schedule_blocks.event_type_id), custom_type,''), 'startTime', start_time, 'endTime', end_time,
           'date', coalesce(event_date::text,'')
         ))
         ELSE cancellations - ${occurrence}::text END
@@ -131,11 +143,12 @@ export async function POST(req: NextRequest) {
 
   const userId = account.id;
 
-  const customType = typeof body.customType === "string" ? body.customType : "";
-  if (customType && !["class","task","exam"].includes(customType)) {
-    const [valid] = await sql`SELECT id FROM users WHERE id=${userId} AND ${customType}=ANY(event_types)`;
-    if (!valid) return NextResponse.json({error:"Tipo desconocido."},{status:400});
+  const eventTypeId = typeof body.eventTypeId === "string" ? body.eventTypeId : "";
+  const [eventType] = await sql`SELECT id, name, kind FROM event_type_catalog WHERE id=${eventTypeId} AND active`;
+  if (!eventType || (eventType.kind && eventType.kind !== kind) || (!eventType.kind && kind === "exam")) {
+    return NextResponse.json({ error: "Selecciona un tipo de evento disponible." }, { status: 400 });
   }
+  const customType = eventType.name as string;
   const slots = recurring && body.slots ? body.slots : [{dayOfWeek,startTime,endTime}];
   const seen = new Set<number>();
   if (!Array.isArray(slots) || !slots.length || slots.length > 7) {
@@ -160,7 +173,7 @@ export async function POST(req: NextRequest) {
       FROM jsonb_to_recordset(${JSON.stringify(slots)}::jsonb)
         AS x("dayOfWeek" int, "startTime" text, "endTime" text)
     ), allowed AS (
-      SELECT * FROM slots WHERE NOT EXISTS (
+      SELECT * FROM slots WHERE EXISTS (SELECT 1 FROM event_type_catalog WHERE id=${eventTypeId} AND active) AND NOT EXISTS (
         SELECT 1 FROM schedule_blocks b JOIN slots s ON b.day_of_week=s.day
         WHERE b.user_id=${userId} AND b.id<>${id} AND b.kind='class' AND ${recurring}::boolean
           AND b.start_time<s.finish AND b.end_time>s.begins
@@ -168,12 +181,12 @@ export async function POST(req: NextRequest) {
     ), changed AS (
       UPDATE schedule_blocks b SET course_code=${courseCode}, day_of_week=s.day,
         start_time=s.begins, end_time=s.finish, kind=${kind}, title=${title},
-        event_date=${date || null}, custom_type=${customType}
+        event_date=${date || null}, custom_type=${customType}, event_type_id=${eventTypeId}
       FROM allowed s WHERE s.n=1 AND b.id=${id} AND b.user_id=${userId}
       RETURNING b.*
     ), added AS (
-      INSERT INTO schedule_blocks (user_id,course_code,day_of_week,start_time,end_time,kind,title,event_date,custom_type)
-      SELECT ${userId},${courseCode},day,begins,finish,${kind},${title},${date || null}::date,${customType}
+      INSERT INTO schedule_blocks (user_id,course_code,day_of_week,start_time,end_time,kind,title,event_date,custom_type,event_type_id)
+      SELECT ${userId},${courseCode},day,begins,finish,${kind},${title},${date || null}::date,${customType},${eventTypeId}
       FROM allowed WHERE ${id}::int=0 OR (n>1 AND EXISTS (SELECT 1 FROM changed))
       RETURNING *
     )
@@ -182,7 +195,7 @@ export async function POST(req: NextRequest) {
   if (!rows.length) return NextResponse.json({error:"Hay un cruce de horario o el evento ya no existe. No se guardaron cambios."},{status:409});
   const blocks = rows.map(r => ({
     id:r.id, courseCode, dayOfWeek:r.day_of_week, startTime:r.start_time, endTime:r.end_time,
-    kind, title, date, customType, cancellations:r.cancellations
+    kind, title, date, customType, eventTypeId, cancellations:r.cancellations
   }));
   return NextResponse.json({block:blocks[0],blocks});
 }

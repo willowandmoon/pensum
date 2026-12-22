@@ -41,6 +41,7 @@ export default function CalendarioPage() {
   const [occurrence,setOccurrence] = useState("");
   const [action,setAction] = useState<"delete"|"cancel"|null>(null);
   const original = scheduleBlocks.find(b=>b.id===draft?.id);
+  const selectedType = eventTypes.find(type => type.id === draft?.eventTypeId);
   const [error,setError] = useState("");
   const [saving,setSaving] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
@@ -61,7 +62,8 @@ export default function CalendarioPage() {
     setOccurrence(b?.date || keyOf(d));
     setDifferent(false);
     setSlots([{dayOfWeek:b?.dayOfWeek??weekday(d),startTime:b?.startTime??"07:00",endTime:b && !b.date?b.endTime:"09:00"}]);
-    setDraft(b ?? { id:0, kind:isAdmin?"class":"task", customType:isAdmin?"":eventTypes[0]??"", courseCode:currentCourses[0]?.code ?? "",
+    const defaultType = eventTypes.find(type => type.kind === "class") ?? eventTypes[0];
+    setDraft(b ?? { id:0, kind:defaultType?.kind ?? "task", eventTypeId:defaultType?.id ?? "", customType:defaultType?.name ?? "", courseCode:currentCourses[0]?.code ?? "",
       title:"", date:keyOf(d), dayOfWeek:weekday(d), startTime:"07:00", endTime:"09:00" });
     modal.current?.showModal();
   }
@@ -75,6 +77,7 @@ export default function CalendarioPage() {
       } else if (operation==="delete") {
         await deleteScheduleBlock(draft.id);
       } else {
+        if (!selectedType) return setError("Selecciona un tipo disponible.");
         if (!draft.courseCode) return setError("Selecciona una materia.");
         if (draft.kind==="class" && !slots.length) return setError("Selecciona al menos un día.");
         const times = different ? slots : slots.map(s=>({...slots[0],dayOfWeek:s.dayOfWeek}));
@@ -117,8 +120,8 @@ export default function CalendarioPage() {
       return (b.date ? b.date===key : b.dayOfWeek===weekday(d)) ? [b] : [];
     }).sort((a,b)=>a.startTime.localeCompare(b.startTime));
   }
-  const description=(b:ScheduleBlock)=>[b.cancelled?"Cancelado":"",b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal"),b.title,courseByCode.get(b.courseCode)?.name,b.startTime,b.date?"":b.endTime].filter(Boolean).join(" · ");
-  const tone=(b:ScheduleBlock)=>b.cancelled?"bg-stone-200 text-stone-700 border-dashed":b.customType?"bg-violet-100":colors[b.kind];
+  const description=(b:ScheduleBlock)=>[b.cancelled?"Cancelado":"",b.customType||labels[b.kind],b.title,courseByCode.get(b.courseCode)?.name,b.startTime,b.date?"":b.endTime].filter(Boolean).join(" · ");
+  const tone=(b:ScheduleBlock)=>b.cancelled?"bg-stone-200 text-stone-700 border-dashed":(b.eventTypeId && !["class","task","exam"].includes(b.eventTypeId))?"bg-violet-100":colors[b.kind];
 
   return (
     <div className="mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
@@ -133,7 +136,7 @@ export default function CalendarioPage() {
         <h2 className="font-bold mb-2">Próximos recordatorios</h2>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
           {upcoming.map(b=><button key={b.id} onClick={()=>open(b)} className={btn+" text-left "+tone(b)}>
-            <span className="text-xs">{b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal")} · {keyOf(now)===b.date?"Hoy":keyOf(shift(now,1))===b.date?"Mañana":short(new Date(timestamp(b)))} · {b.startTime}</span>
+            <span className="text-xs">{b.customType||labels[b.kind]} · {keyOf(now)===b.date?"Hoy":keyOf(shift(now,1))===b.date?"Mañana":short(new Date(timestamp(b)))} · {b.startTime}</span>
             <strong className="block truncate">{b.title}</strong>
             <span className="block truncate text-xs">{courseByCode.get(b.courseCode)?.name}</span>
           </button>)}
@@ -159,26 +162,27 @@ export default function CalendarioPage() {
           {draft.cancelled ? <p className="rounded-xl bg-paper p-3">{description(draft)} · {occurrence.split("-").reverse().join("/")}</p> :
           <fieldset disabled={saving} className="grid gap-3">
             <Dropdown label="Tipo" placeholder="Selecciona un tipo"
-              value={draft.customType?"custom:"+draft.customType:isAdmin?draft.kind:""}
-              options={[
-                ...(isAdmin ? [
-                  {value:"class",label:"Clase semanal"},
-                  {value:"task",label:"Entrega de tarea"},
-                  {value:"exam",label:"Examen"}
-                ] : []),
-                ...eventTypes.map(t=>({value:"custom:"+t,label:t}))
-              ]}
+              value={draft.eventTypeId ?? ""}
+              options={eventTypes.map(type => ({value:type.id, label:type.name}))}
               onChange={value=>{
-                const custom = value.startsWith("custom:");
-                setDraft({...draft,customType:custom?value.slice(7):"",kind:custom?"task":value as ScheduleBlock["kind"],date:draft.date||keyOf(cursor)});
+                const type = eventTypes.find(t => t.id === value);
+                if (!type) return;
+                setDraft({...draft,eventTypeId:type.id,customType:type.name,kind:type.kind ?? "task",
+                  date:draft.date||keyOf(new Date(occurrence+"T12:00"))});
               }}/>
-            {!isAdmin && !eventTypes.length && <Link href="/ajustes" className="text-cobalt underline">Crea tu primer tipo de evento en Ajustes</Link>}
+            {!eventTypes.length && <p className="text-xs text-ink/65">
+              {isAdmin ? <Link href="/ajustes" className="text-cobalt underline">Agrega un tipo de evento en Ajustes</Link>
+                : "El administrador debe agregar tipos de evento."}
+            </p>}
+            {draft.id !== 0 && !selectedType && <p className="text-xs text-ink/65">
+              El tipo anterior ({draft.customType || labels[draft.kind]}) ya no está disponible. Selecciona otro para editar el evento.
+            </p>}
             <Dropdown label="Materia" placeholder="Selecciona una materia" search="Buscar por nombre o código"
               value={draft.courseCode} onChange={courseCode=>setDraft({...draft,courseCode})}
               options={[...currentCourses,...courses.filter(c=>statuses[c.code]!=="current")].map(c=>({
                 value:c.code,label:c.name,group:statuses[c.code]==="current"?"En curso":"Otras materias"
               }))}/>
-            {draft.customType && <Dropdown label="Repetición" value={draft.kind}
+            {selectedType && selectedType.kind === null && <Dropdown label="Repetición" value={draft.kind}
               options={[{value:"task",label:"Una vez"},{value:"class",label:"Cada semana"}]}
               onChange={value=>setDraft({...draft,kind:value==="class"?"class":"task"})}/>}
             {draft.kind==="class" ? <>
@@ -216,11 +220,11 @@ export default function CalendarioPage() {
             {!draft.cancelled ? <button disabled={saving} type="button" className="rounded-xl bg-paper-deep p-2" onClick={()=>setAction("cancel")}>Cancelar evento</button>
               : original && (original.date ? original.date===occurrence : original.dayOfWeek===weekday(new Date(occurrence+"T12:00"))) &&
                 <button disabled={saving} type="button" className="text-cobalt" onClick={()=>submit("cancel")}>Reactivar evento</button>}
-            <button disabled={saving} type="button" className="p-2 text-red-700" onClick={()=>setAction("delete")}>Eliminar</button>
+            {isAdmin && <button disabled={saving} type="button" className="p-2 text-red-700" onClick={()=>setAction("delete")}>Eliminar</button>}
           </div>}
           <div className="flex justify-end gap-2">
             <button disabled={saving} type="button" className={btn} onClick={()=>modal.current?.close()}>Cerrar</button>
-            {!draft.cancelled && <button disabled={saving || (!isAdmin && !draft.customType)} className={btn+" bg-grass text-white"}>{saving?"Guardando…":"Guardar"}</button>}
+            {!draft.cancelled && <button disabled={saving || !selectedType} className={btn+" bg-grass text-white"}>{saving?"Guardando…":"Guardar"}</button>}
           </div>
         </form>}
       </dialog>
@@ -244,7 +248,7 @@ export default function CalendarioPage() {
               {!items.length && <p className="py-2 text-sm text-ink/60">Sin eventos</p>}
               {items.map(b=><button key={b.id} onClick={()=>open(b,d)} className={"flex items-center flex-wrap gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-left text-sm hover:ring-2 "+tone(b)}>
                 <strong>{b.startTime}{!b.date && " – "+b.endTime}</strong>
-                <span className="text-xs font-bold uppercase">{b.customType||(isAdmin?labels[b.kind]:b.date?"Evento":"Semanal")}</span>
+                <span className="text-xs font-bold uppercase">{b.customType||labels[b.kind]}</span>
                 <span className="min-w-0 break-words">{b.title && <strong>{b.title} · </strong>}{courseByCode.get(b.courseCode)?.name ?? b.courseCode}</span>
                 <span className="ml-auto text-xs font-bold underline">{b.cancelled?"Cancelado":"Editar"}</span>
               </button>)}
@@ -328,7 +332,7 @@ export default function CalendarioPage() {
                 return <button key={b.id} onClick={()=>open(b,d)} title={description(b)}
                   className={"absolute inset-x-0.5 overflow-hidden rounded-lg border border-ink p-1 text-left text-xs font-bold hover:ring-2 "+tone(b)}
                   style={{top:(start/60-startHour)*rowHeight,height:Math.max(16,(timeToMinutes(b.endTime)-start)*rowHeight/60),
-                    backgroundColor:course&&!b.cancelled&&!b.customType?AREA_INFO[course.area]?.bg:undefined}}>
+                    backgroundColor:course&&!b.cancelled&&b.eventTypeId==="class"?AREA_INFO[course.area]?.bg:undefined}}>
                   {b.cancelled && <span className="block text-red-800">Cancelado</span>}
                   {b.customType && <span className="block truncate">{b.customType}</span>}
                   <span className="block truncate">{course?.name??b.courseCode}</span>

@@ -345,11 +345,22 @@ export interface Grade {
   description: string;
   score: number;
   weight: number;
+  cutIndex?: number | null;
 }
+
+// Un arreglo vacío indica evaluación directa. Cada valor representa el peso de un corte.
+export type EvaluationSettings = Record<string, number[]>;
 
 export type Slot = { dayOfWeek: number; startTime: string; endTime: string };
 
+export interface EventType {
+  id: string;
+  name: string;
+  kind: "class" | "task" | "exam" | null;
+}
+
 export interface ScheduleBlock {
+  eventTypeId?: string;
   cancellations?: Record<string, Pick<ScheduleBlock, "kind" | "courseCode" | "title" | "customType" | "startTime" | "endTime" | "date">>;
   cancelled?: boolean;
   customType?: string;
@@ -381,13 +392,17 @@ export interface GradeSummary {
   isFinal: boolean; // ya se entregó el 100% del porcentaje
 }
 
-export function summarizeGrades(grades: Grade[]): GradeSummary {
-  const weightEntered = grades.reduce((s, g) => s + g.weight, 0);
-  const weightedSum = grades.reduce((s, g) => s + g.score * g.weight, 0);
+export function summarizeGrades(grades: Grade[], cutWeights: number[] = []): GradeSummary {
+  // El peso dentro del corte se multiplica por el peso del corte en el semestre.
+  const effectiveWeight = (grade: Grade) => cutWeights.length
+    ? grade.weight * (cutWeights[(grade.cutIndex ?? 0) - 1] ?? 0) / 100
+    : grade.weight;
+  const weightEntered = grades.reduce((sum, grade) => sum + effectiveWeight(grade), 0);
+  const weightedSum = grades.reduce((sum, grade) => sum + grade.score * effectiveWeight(grade), 0);
   const weightRemaining = Math.max(0, 100 - weightEntered);
   const currentAverage = weightEntered > 0 ? weightedSum / weightEntered : null;
   const accumulated = weightedSum / 100;
-  const isFinal = weightRemaining <= 0.01;
+  const isFinal = weightRemaining <= 0.000001;
 
   let neededOnRemaining: number | null = null;
   let guaranteedPass = accumulated >= PASSING_SCORE;

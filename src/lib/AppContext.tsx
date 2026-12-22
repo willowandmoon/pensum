@@ -11,7 +11,7 @@ import {
 } from "react";
 import LoginScreen from "@/components/LoginScreen";
 import Sidebar from "@/components/Sidebar";
-import { AREA_ORDER, Course, Grade, ScheduleBlock, Status, User } from "@/lib/types";
+import { AREA_ORDER, Course, EvaluationSettings, EventType, Grade, ScheduleBlock, Status, User } from "@/lib/types";
 
 const STORAGE_KEY = "pensum-user";
 
@@ -21,10 +21,13 @@ interface AppContextValue {
   statuses: Record<string, Status>;
   stickers: Record<string, string>;
   grades: Grade[];
+  evaluationSettings: EvaluationSettings;
+  gradesStatus: "loading" | "ready" | "error";
+  saveEvaluation: (courseCode: string, cutWeights: number[], convertExisting: boolean) => Promise<{ ok: boolean; error?: string }>;
   scheduleBlocks: ScheduleBlock[];
-  eventTypes: string[];
+  eventTypes: EventType[];
   isAdmin: boolean;
-  saveEventType: (name: string | null, previous?: string) => Promise<void>;
+  saveEventType: (name: string | null, previous?: string) => Promise<EventType[]>;
   courseByCode: Map<string, Course>;
   coursesByLevel: Map<number, Course[]>;
   creditsByLevel: Map<number, { count: number; credits: number }>;
@@ -40,9 +43,11 @@ interface AppContextValue {
     courseCode: string,
     description: string,
     score: number,
-    weight: number
+    weight: number,
+    cutIndex?: number | null
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteGrade: (id: number) => Promise<void>;
+  updateGrade: (grade: Grade, description: string, score: number, weight: number) => Promise<{ ok: boolean; error?: string }>;
   saveScheduleBlock: (block: ScheduleBlock) => Promise<{ ok: boolean; error?: string }>;
   setCancelled: (id: number, occurrence: string, cancelled: boolean) => Promise<void>;
   deleteScheduleBlock: (id: number) => Promise<void>;
@@ -70,8 +75,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [stickers, setStickers] = useState<Record<string, string>>({});
   const [grades, setGrades] = useState<Grade[]>([]);
+  const [evaluationSettings, setEvaluationSettings] = useState<EvaluationSettings>({});
+  const [gradesStatus, setGradesStatus] = useState<"loading" | "ready" | "error">("loading");
   const [isAdmin, setIsAdmin] = useState(false);
-  const [eventTypes, setEventTypes] = useState<string[]>([]);
+  const [eventTypes, setEventTypes] = useState<EventType[]>([]);
   const [scheduleBlocks, setScheduleBlocks] = useState<ScheduleBlock[]>([]);
   const pendingSaves = useRef<Record<string, Promise<unknown>>>({});
 
@@ -107,10 +114,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setStatuses(data.statuses ?? {});
         setStickers(data.stickers ?? {});
       });
-    fetch(`/api/grades?email=${encodeURIComponent(user.email)}`)
-      .then((res) => res.json())
-      .then((data) => setGrades(data.grades ?? []));
     let active = true;
+    fetch(`/api/grades?email=${encodeURIComponent(user.email)}`)
+      .then(async res => {
+        if (!res.ok) throw new Error("No se pudieron cargar las notas.");
+        const data = await res.json();
+        if (!active) return;
+        setGrades(data.grades ?? []);
+        setEvaluationSettings(data.evaluationSettings ?? {});
+        setGradesStatus("ready");
+      })
+      .catch(() => { if (active) setGradesStatus("error"); });
     fetch(`/api/schedule?email=${encodeURIComponent(user.email)}`)
       .then(async res => {
         if (!active) return;
@@ -215,6 +229,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setStatuses({});
     setStickers({});
     setGrades([]);
+    setEvaluationSettings({});
+    setGradesStatus("loading");
     setScheduleBlocks([]);
     setEventTypes([]);
   }
@@ -281,15 +297,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addGrade = useCallback(
-    async (courseCode: string, description: string, score: number, weight: number) => {
+    async (courseCode: string, description: string, score: number, weight: number, cutIndex?: number | null) => {
       if (!user) return { ok: false, error: "No hay sesión activa." };
       const res = await fetch("/api/grades", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: user.email, courseCode, description, score, weight }),
+        body: JSON.stringify({ email: user.email, courseCode, description, score, weight, cutIndex }),
       });
-      const data = await res.json();
-      if (!res.ok) return { ok: false, error: data.error ?? "Error de servidor." };
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) return { ok: false, error: data?.error ?? "Error de servidor." };
       setGrades((prev) => [...prev, data.grade]);
       return { ok: true };
     },
@@ -299,10 +315,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteGrade = useCallback(
     async (id: number) => {
       if (!user) return;
-      setGrades((prev) => prev.filter((g) => g.id !== id));
-      await fetch(`/api/grades?email=${encodeURIComponent(user.email)}&id=${id}`, {
+      const res = await fetch(`/api/grades?email=${encodeURIComponent(user.email)}&id=${id}`, {
         method: "DELETE",
-      }).catch(() => {});
+      });
+      if (!res.ok) throw new Error("No se pudo eliminar la nota.");
+      setGrades((prev) => prev.filter((g) => g.id !== id));
     },
     [user]
   );
@@ -402,6 +419,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     statuses,
     stickers,
     grades,
+    evaluationSettings,
+    gradesStatus,
+    async saveEvaluation(courseCode, cutWeights, convertExisting) {
+      const res = await fetch("/api/grades", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, courseCode, cutWeights, convertExisting }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) return { ok: false, error: data?.error ?? "No se pudo guardar la evaluación." };
+      setEvaluationSettings(prev => ({ ...prev, [courseCode]: data.cutWeights }));
+      setGrades(prev => [...prev.filter(grade => grade.courseCode !== courseCode), ...data.grades]);
+      return { ok: true };
+    },
     scheduleBlocks,
     isAdmin,
     eventTypes,
@@ -411,14 +442,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: user.email, name, previous }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) throw new Error(data?.error ?? "No se pudo guardar el tipo.");
       setEventTypes(data.eventTypes);
-      if (previous) {
-        setScheduleBlocks(blocks => blocks.map(block =>
-          block.customType === previous ? { ...block, customType: data.name } : block
-        ));
-      }
+      const types: EventType[] = data.eventTypes;
+      setScheduleBlocks(blocks => blocks.map(block => {
+        const type = types.find(t => t.id === block.eventTypeId);
+        return type ? { ...block, customType: type.name } : block;
+      }));
+      return types;
     },
     courseByCode,
     coursesByLevel,
@@ -433,6 +465,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSticker,
     addGrade,
     deleteGrade,
+    async updateGrade(grade, description, score, weight) {
+      const res = await fetch("/api/grades", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, id: grade.id, cutIndex: grade.cutIndex ?? null, description, score, weight }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data) return { ok: false, error: data?.error ?? "No se pudo editar la nota." };
+      setGrades(prev => prev.map(item => item.id === grade.id ? data.grade : item));
+      return { ok: true };
+    },
     saveScheduleBlock,
     async setCancelled(id, occurrence, cancelled) {
       const res = await fetch("/api/schedule", {

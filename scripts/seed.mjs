@@ -2,6 +2,8 @@ import { neon } from "@neondatabase/serverless";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import path from "path";
+import { migrateEventTypes } from "./migrate-event-types.mjs";
+import { migrateEvaluation } from "./migrate-evaluation.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const envPath = path.join(__dirname, "..", ".env.local");
@@ -319,6 +321,8 @@ async function main() {
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires_at TIMESTAMPTZ NOT NULL
   )`;
+  await migrateEventTypes(sql);
+  await migrateEvaluation(sql);
 
   const totalCourses = CAREER_COURSE_LISTS.reduce((sum, c) => sum + c.list.length, 0);
   console.log(`Insertando ${totalCourses} materias...`);

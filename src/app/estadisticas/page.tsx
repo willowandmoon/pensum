@@ -61,7 +61,7 @@ function StatCard({
 }
 
 export default function EstadisticasPage() {
-  const { user, courses, statuses, lockedCodes, grades, totalCredits, completedCredits, pct } =
+  const { user, courses, statuses, lockedCodes, grades, evaluationSettings, totalCredits, completedCredits, pct } =
     useApp();
   const careerLabel = CAREERS.find((c) => c.value === user.career)?.label ?? user.career;
 
@@ -118,7 +118,7 @@ export default function EstadisticasPage() {
     for (const [code, courseGrades] of gradesByCourse) {
       if (statuses[code] !== "completed") continue;
       if (baselineCourseCodes.includes(code)) continue;
-      const summary = summarizeGrades(courseGrades);
+      const summary = summarizeGrades(courseGrades, evaluationSettings[code]);
       if (!summary.isFinal) continue;
       const credits = courseByCode.get(code)?.credits ?? 0;
       newPoints += summary.accumulated * credits;
@@ -128,7 +128,7 @@ export default function EstadisticasPage() {
     const totalCredits = baselineCredits + newCredits;
     if (totalCredits === 0) return user.baselineAverage ?? null;
     return (baselinePoints + newPoints) / totalCredits;
-  }, [gradesByCourse, statuses, courseByCode, user]);
+  }, [gradesByCourse, statuses, courseByCode, user, evaluationSettings]);
 
   // Semestral: promedio (ponderado por créditos) de las materias que estás
   // cursando ahora mismo, según lo que llevas registrado en Mis materias.
@@ -138,14 +138,14 @@ export default function EstadisticasPage() {
     for (const c of courses) {
       if (statuses[c.code] !== "current") continue;
       const courseGrades = gradesByCourse.get(c.code) ?? [];
-      const summary = summarizeGrades(courseGrades);
+      const summary = summarizeGrades(courseGrades, evaluationSettings[c.code]);
       if (summary.currentAverage === null) continue;
       points += summary.currentAverage * c.credits;
       credits += c.credits;
     }
     if (credits === 0) return user.baselineSemesterAverage ?? null;
     return points / credits;
-  }, [courses, statuses, gradesByCourse, user]);
+  }, [courses, statuses, gradesByCourse, user, evaluationSettings]);
 
   const radius = 70;
   const circumference = 2 * Math.PI * radius;
