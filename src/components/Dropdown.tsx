@@ -11,12 +11,14 @@ type Props = {
   placeholder?: string;
   search?: string;
   hideLabel?: boolean;
+  variant?: "classic" | "folia";
 };
 
 const normalize = (text: string) =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-export default function Dropdown({ label, options, value, onChange, placeholder, search, hideLabel }: Props) {
+export default function Dropdown({ label, options, value, onChange, placeholder, search, hideLabel, variant = "classic" }: Props) {
+  const isFoliaVariant = variant === "folia";
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -99,23 +101,29 @@ export default function Dropdown({ label, options, value, onChange, placeholder,
 
   const focusId = open && visible[active] ? id+"-"+active : undefined;
   return (
-    <div className="min-w-0 text-sm font-bold text-ink" onKeyDown={keyDown}>
-      <span className={hideLabel ? "sr-only" : "mb-1 block"} id={id+"-label"}>{label}</span>
+    <div className={isFoliaVariant ? "min-w-0 text-[15px] font-medium text-[#113824]" : "min-w-0 text-sm font-bold text-ink"} onKeyDown={keyDown}>
+      <span className={hideLabel ? "sr-only" : isFoliaVariant ? "mb-1.5 block text-xs font-semibold text-[#3c5947]" : "mb-1 block"} id={id+"-label"}>{label}</span>
       <button ref={trigger} type="button" role="combobox" aria-controls={id}
         aria-expanded={open} aria-labelledby={id+"-label "+id+"-value"} aria-activedescendant={focusId}
         popoverTarget={id+"-menu"} disabled={!options.length} onClick={e=>{e.preventDefault(); if (open) close(); else show()}}
-        className="flex w-full items-center justify-between gap-2 rounded-xl border-2 border-ink bg-white px-3 py-2 text-left font-semibold hover:bg-paper focus-visible:ring-2 focus-visible:ring-cobalt aria-expanded:shadow-hard-sm disabled:opacity-60">
+        className={isFoliaVariant
+          ? "flex w-full items-center justify-between gap-2 rounded-xl border border-[#5f7968] bg-[#faf5eb] px-4 py-3 text-left text-[15px] font-medium text-[#113824] outline-none transition-all hover:bg-[#fffdf8] focus-visible:border-[#113c26] focus-visible:bg-[#fffdf8] focus-visible:ring-2 focus-visible:ring-[#113c26]/15 disabled:opacity-60"
+          : "flex w-full items-center justify-between gap-2 rounded-xl border-2 border-ink bg-white px-3 py-2 text-left font-semibold hover:bg-paper focus-visible:ring-2 focus-visible:ring-cobalt aria-expanded:shadow-hard-sm disabled:opacity-60"}>
         <span id={id+"-value"} className="truncate">{selected?.label ?? placeholder}</span>
         <svg className={"shrink-0 transition-transform "+(open?"rotate-180":"")} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3 6l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
         </svg>
       </button>
       <div id={id+"-menu"} ref={panel} popover="auto" onToggle={e=>setOpen(e.newState==="open")}
-        className="fixed inset-auto m-0 flex-col overflow-hidden rounded-2xl border-2 border-ink bg-cream p-1.5 text-ink shadow-hard [&:popover-open]:flex">
+        className={isFoliaVariant
+          ? "fixed inset-auto m-0 flex-col overflow-hidden rounded-2xl border border-[#b9c9bc] bg-[#fffdf8] p-1.5 text-[#113824] shadow-[0_12px_28px_rgb(17_60_38/14%)] [&:popover-open]:flex"
+          : "fixed inset-auto m-0 flex-col overflow-hidden rounded-2xl border-2 border-ink bg-cream p-1.5 text-ink shadow-hard [&:popover-open]:flex"}>
         {search && <input ref={input} placeholder={search} aria-label={search} autoComplete="off"
           role="combobox" aria-expanded={open} aria-controls={id} aria-activedescendant={focusId}
           value={query} onChange={e=>{setQuery(e.target.value); highlight(0)}}
-          className="mb-1 w-full shrink-0 rounded-xl border-2 border-ink/20 bg-white px-3 py-2 font-semibold outline-none focus:border-cobalt"/>}
+          className={isFoliaVariant
+            ? "mb-1.5 w-full shrink-0 rounded-xl border border-[#c3d2c5] bg-[#faf5eb] px-3 py-2 text-sm font-medium text-[#113824] placeholder:text-[#5c7265] outline-none focus:border-[#113c26] focus:bg-white"
+            : "mb-1 w-full shrink-0 rounded-xl border-2 border-ink/20 bg-white px-3 py-2 font-semibold outline-none focus:border-cobalt"}/>}
         <div id={id} ref={list} role="listbox" aria-label={label} className="relative min-h-0 overflow-y-auto overscroll-contain">
           {visible.map((o,i)=><div key={o.value} role="presentation">
             {o.group && o.group!==visible[i-1]?.group &&
@@ -123,7 +131,9 @@ export default function Dropdown({ label, options, value, onChange, placeholder,
             <div id={id+"-"+i} role="option" aria-selected={o.value===value}
               onClick={()=>choose(o)} onMouseMove={()=>setActive(i)}
               className={"flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold "+
-                (active===i?"bg-cobalt text-white":o.value===value?"bg-paper-deep":"")}>
+                (isFoliaVariant
+                  ? (active===i?"bg-[#113c26] text-[#faf5eb]":o.value===value?"bg-[#e8f0e2] text-[#113824]":"")
+                  : (active===i?"bg-cobalt text-white":o.value===value?"bg-paper-deep":""))}>
               <span className="min-w-0 break-words">{o.label}</span>
               {o.value===value && <span aria-hidden>✓</span>}
             </div>

@@ -14,11 +14,22 @@ import Sidebar from "@/components/Sidebar";
 import { AREA_ORDER, Course, DesignVersion, EvaluationSettings, EventType, Grade, ScheduleBlock, Status, STICKER_PACKS, StickerOption, StickerPack, User } from "@/lib/types";
 
 const STORAGE_KEY = "pensum-user";
+const LAST_DESIGN_KEY = "pensum-design:last";
 const designStorageKey = (email: string) => `pensum-design:${email}`;
 const progressStickerStorageKey = (email: string, packId: string) => `pensum-progress-sticker:${email}:${packId}`;
 
+function readLastDesignVersion(): DesignVersion {
+  try {
+    return localStorage.getItem(LAST_DESIGN_KEY) === "folia" ? "folia" : "classic";
+  } catch {
+    return "classic";
+  }
+}
+
 function readDesignVersion(email: string): DesignVersion {
-  return localStorage.getItem(designStorageKey(email)) === "folia" ? "folia" : "classic";
+  const saved = localStorage.getItem(designStorageKey(email));
+  if (saved === "folia" || saved === "classic") return saved;
+  return readLastDesignVersion();
 }
 
 function readProgressStickers(email: string, packs: StickerPack[]): Record<string, string> {
@@ -119,13 +130,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     async function restore() {
       try {
+        if (active) setDesignVersion(readLastDesignVersion());
         const saved = localStorage.getItem(STORAGE_KEY);
         if (!saved) return;
         const profile = JSON.parse(saved);
         const response = await fetch("/api/login", {cache:"no-store"});
         const session = await response.json();
         if (active && session.email && session.email === profile.email) {
-          setDesignVersion(readDesignVersion(profile.email));
+          const nextDesign = readDesignVersion(profile.email);
+          localStorage.setItem(LAST_DESIGN_KEY, nextDesign);
+          setDesignVersion(nextDesign);
           setProgressStickers(readProgressStickers(profile.email, STICKER_PACKS));
           setUser(profile);
           setIsAdmin(session.role === "admin");
@@ -269,7 +283,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   function handleAuthenticated(nextUser: User) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
-    setDesignVersion(readDesignVersion(nextUser.email));
+    const nextDesign = readDesignVersion(nextUser.email);
+    localStorage.setItem(LAST_DESIGN_KEY, nextDesign);
+    setDesignVersion(nextDesign);
     setProgressStickers(readProgressStickers(nextUser.email, stickerPacks));
     setUser(nextUser);
   }
@@ -277,6 +293,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   function updateDesignVersion(version: DesignVersion) {
     if (!user) return;
     localStorage.setItem(designStorageKey(user.email), version);
+    localStorage.setItem(LAST_DESIGN_KEY, version);
     setDesignVersion(version);
   }
 
@@ -284,8 +301,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void fetch("/api/login", {method:"DELETE"});
     setIsAdmin(false);
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.setItem(LAST_DESIGN_KEY, designVersion);
     setUser(null);
-    setDesignVersion("classic");
     setProgressStickers({});
     setCourses([]);
     setStatuses({});
@@ -472,7 +489,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   if (!bootstrapped) return null;
 
   if (!user) {
-    return <LoginScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <LoginScreen
+        designVersion={designVersion}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
   }
 
   const activeStickerPack =

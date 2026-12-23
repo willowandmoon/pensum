@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Quicksand, Mulish } from "next/font/google";
+import { Quicksand, Mulish, Lora } from "next/font/google";
 import { AppProvider } from "@/lib/AppContext";
 import "./globals.css";
 
@@ -17,6 +17,13 @@ const mulish = Mulish({
   weight: ["400", "600", "700", "800"],
 });
 
+const lora = Lora({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+});
+
 export const metadata: Metadata = {
   title: "Mi Pensum",
   description: "Pensum interactivo para llevar tu avance académico",
@@ -30,7 +37,7 @@ export default function RootLayout({
   return (
     <html
       lang="es"
-      className={`${quicksand.variable} ${mulish.variable} h-full antialiased`}
+      className={`${quicksand.variable} ${mulish.variable} ${lora.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <AppProvider>{children}</AppProvider>
