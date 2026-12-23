@@ -2,7 +2,8 @@ import { startSession } from "@/lib/session";
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
-import { CAREERS } from "@/lib/types";
+import { ensureStickerTables } from "@/lib/stickers.server";
+import { CAREERS, DEFAULT_STICKER_PACK } from "@/lib/types";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,10 +41,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  await ensureStickerTables();
+  const firstPack = await sql`SELECT id FROM sticker_packs ORDER BY sort_order ASC, created_at ASC, id ASC LIMIT 1`;
+  const defaultPackId = (firstPack[0]?.id as string | undefined) ?? DEFAULT_STICKER_PACK;
+
   const passwordHash = hashPassword(password);
   const rows = await sql`
-    INSERT INTO users (name, email, password_hash, career)
-    VALUES (${name}, ${email}, ${passwordHash}, ${career})
+    INSERT INTO users (name, email, password_hash, career, sticker_pack)
+    VALUES (${name}, ${email}, ${passwordHash}, ${career}, ${defaultPackId})
     RETURNING email, name, career, current_semester,
               baseline_average, baseline_semester_average, baseline_credits, baseline_course_codes,
               sticker_pack

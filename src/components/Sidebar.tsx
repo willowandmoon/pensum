@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useApp } from "@/lib/AppContext";
-import { CAREERS, type StickerOption } from "@/lib/types";
+import { CAREERS, isDynamicStickerSrc, type StickerOption } from "@/lib/types";
 import {
   IconBoard,
   IconBook,
@@ -67,6 +67,7 @@ function ProgressCard({ sticker, pct, completedCredits, totalCredits, active }: 
             alt=""
             fill
             sizes="72px"
+            unoptimized={isDynamicStickerSrc(sticker.src)}
             className="object-contain p-1"
           />
         </div>

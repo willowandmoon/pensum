@@ -2,7 +2,8 @@
 
 import type { CSSProperties } from "react";
 import Image from "next/image";
-import { AREA_INFO, Course, getVisualStatus, STATUS_INFO, Status, STICKERS_BY_ID } from "@/lib/types";
+import { useApp } from "@/lib/AppContext";
+import { AREA_INFO, Course, getVisualStatus, isDynamicStickerSrc, STATUS_INFO, Status } from "@/lib/types";
 import { Check, Lock, Sparkle } from "./doodles";
 
 const NEXT_STATUS: Record<Status, Status> = {
@@ -42,8 +43,9 @@ export default function CourseCard({
   onOpenStickerPicker?: (code: string) => void;
   cardRef: (el: HTMLButtonElement | null) => void;
 }) {
+  const { stickersById } = useApp();
   const area = AREA_INFO[course.area];
-  const stickerInfo = sticker ? STICKERS_BY_ID[sticker] ?? null : null;
+  const stickerInfo = sticker ? stickersById[sticker] ?? null : null;
   const visual = getVisualStatus(status, locked);
   const state = STATUS_INFO[visual];
   const isCompleted = visual === "completed";
@@ -77,6 +79,7 @@ export default function CourseCard({
               alt={stickerInfo.label}
               width={isFolia ? 76 : 44}
               height={isFolia ? 76 : 44}
+              unoptimized={isDynamicStickerSrc(stickerInfo.src)}
               className={`${isFolia ? "h-[76px] w-[76px]" : "h-11 w-11"} shrink-0 object-contain drop-shadow-[1px_2px_0_rgba(26,26,26,0.35)]`}
               draggable={false}
             />

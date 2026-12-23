@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { DEFAULT_STICKER_PACK, STICKER_PACKS } from "@/lib/types";
+import { useApp } from "@/lib/AppContext";
+import { isDynamicStickerSrc } from "@/lib/types";
 
 export default function StickerPicker({
   courseName,
@@ -18,9 +19,8 @@ export default function StickerPicker({
   onSelect: (stickerId: string | null) => void;
   onClose: () => void;
 }) {
-  const pack =
-    STICKER_PACKS.find((p) => p.id === packId) ??
-    STICKER_PACKS.find((p) => p.id === DEFAULT_STICKER_PACK)!;
+  const { stickerPacks } = useApp();
+  const pack = stickerPacks.find((p) => p.id === packId) ?? stickerPacks[0];
 
   return (
     <div
@@ -38,7 +38,7 @@ export default function StickerPicker({
           <div>
             <h2 className="font-display text-base font-bold text-ink">Elige un sticker</h2>
             <p className="text-xs font-semibold text-ink/50">
-              {courseName} · pack {pack.label}
+              {courseName} · pack {pack?.label ?? ""}
             </p>
           </div>
           <button
@@ -51,23 +51,37 @@ export default function StickerPicker({
           </button>
         </div>
 
-        <div className="grid grid-cols-4 gap-3 overflow-y-auto sm:grid-cols-5">
-          {pack.stickers.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => onSelect(s.id)}
-              title={s.label}
-              aria-pressed={current === s.id}
-              className={[
-                "flex aspect-square items-center justify-center rounded-2xl border-2 p-1.5 transition hover:-translate-y-0.5 hover:shadow-hard-sm",
-                current === s.id ? "border-ink bg-[color:var(--color-paper-deep)] shadow-hard-sm" : "border-transparent",
-              ].join(" ")}
-            >
-              <Image src={s.src} alt={s.label} width={64} height={64} className="h-full w-full object-contain" draggable={false} />
-            </button>
-          ))}
-        </div>
+        {pack && pack.stickers.length > 0 ? (
+          <div className="grid grid-cols-4 gap-3 overflow-y-auto sm:grid-cols-5">
+            {pack.stickers.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onSelect(s.id)}
+                title={s.label}
+                aria-pressed={current === s.id}
+                className={[
+                  "flex aspect-square items-center justify-center rounded-2xl border-2 p-1.5 transition hover:-translate-y-0.5 hover:shadow-hard-sm",
+                  current === s.id ? "border-ink bg-[color:var(--color-paper-deep)] shadow-hard-sm" : "border-transparent",
+                ].join(" ")}
+              >
+                <Image
+                  src={s.src}
+                  alt={s.label}
+                  width={64}
+                  height={64}
+                  unoptimized={isDynamicStickerSrc(s.src)}
+                  className="h-full w-full object-contain"
+                  draggable={false}
+                />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="py-8 text-center text-sm font-semibold text-ink/60">
+            Este pack aún no tiene stickers.
+          </p>
+        )}
 
         {current && allowRemove && (
           <button

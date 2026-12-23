@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { STICKER_PACKS } from "@/lib/types";
-
-const VALID_STICKER_PACKS = new Set(STICKER_PACKS.map((p) => p.id));
+import { ensureStickerTables } from "@/lib/stickers.server";
 
 function isValidSemester(v: unknown): v is number | null {
   return v === null || (typeof v === "number" && v >= 1 && v <= 10);
@@ -28,8 +26,15 @@ export async function POST(req: NextRequest) {
   );
   const hasStickerPack = Object.prototype.hasOwnProperty.call(body, "stickerPack");
 
-  if (hasStickerPack && !VALID_STICKER_PACKS.has(body.stickerPack)) {
-    return NextResponse.json({ error: "Pack de stickers inválido." }, { status: 400 });
+  if (hasStickerPack) {
+    if (typeof body.stickerPack !== "string" || !body.stickerPack.trim()) {
+      return NextResponse.json({ error: "Pack de stickers inválido." }, { status: 400 });
+    }
+    await ensureStickerTables();
+    const packRows = await sql`SELECT id FROM sticker_packs WHERE id = ${body.stickerPack}`;
+    if (packRows.length === 0) {
+      return NextResponse.json({ error: "Pack de stickers inválido." }, { status: 400 });
+    }
   }
   if (hasCurrentSemester && !isValidSemester(body.currentSemester)) {
     return NextResponse.json({ error: "El semestre debe estar entre 1 y 10." }, { status: 400 });
@@ -59,8 +64,8 @@ export async function POST(req: NextRequest) {
   const userId = user.id;
 
   const currentSemester = hasCurrentSemester ? body.currentSemester : user.current_semester;
-  let baselineAverage = hasBaselineAverage ? body.baselineAverage : user.baseline_average;
-  let baselineSemesterAverage = hasBaselineSemesterAverage
+  const baselineAverage = hasBaselineAverage ? body.baselineAverage : user.baseline_average;
+  const baselineSemesterAverage = hasBaselineSemesterAverage
     ? body.baselineSemesterAverage
     : user.baseline_semester_average;
   let baselineCredits = user.baseline_credits;

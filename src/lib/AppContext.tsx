@@ -21,9 +21,9 @@ function readDesignVersion(email: string): DesignVersion {
   return localStorage.getItem(designStorageKey(email)) === "folia" ? "folia" : "classic";
 }
 
-function readProgressStickers(email: string): Record<string, string> {
+function readProgressStickers(email: string, packs: StickerPack[]): Record<string, string> {
   const choices: Record<string, string> = {};
-  for (const pack of STICKER_PACKS) {
+  for (const pack of packs) {
     const stickerId = localStorage.getItem(progressStickerStorageKey(email, pack.id));
     if (stickerId && pack.stickers.some((sticker) => sticker.id === stickerId)) {
       choices[pack.id] = stickerId;
@@ -36,9 +36,17 @@ interface AppContextValue {
   user: User;
   designVersion: DesignVersion;
   updateDesignVersion: (version: DesignVersion) => void;
+  stickerPacks: StickerPack[];
+  stickersById: Record<string, StickerOption>;
   activeStickerPack: StickerPack;
   progressSticker: StickerOption;
   updateProgressSticker: (stickerId: string) => boolean;
+  createStickerPack: (label: string) => Promise<StickerPack>;
+  updateStickerPackLabel: (id: string, label: string) => Promise<void>;
+  deleteStickerPack: (id: string) => Promise<void>;
+  createSticker: (packId: string, label: string, imageData: string) => Promise<StickerOption>;
+  updateSticker: (id: string, label: string, imageData?: string) => Promise<void>;
+  deleteSticker: (id: string) => Promise<void>;
   courses: Course[];
   statuses: Record<string, Status>;
   stickers: Record<string, string>;
@@ -93,6 +101,7 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [designVersion, setDesignVersion] = useState<DesignVersion>("classic");
+  const [stickerPacks, setStickerPacks] = useState<StickerPack[]>(STICKER_PACKS);
   const [progressStickers, setProgressStickers] = useState<Record<string, string>>({});
   const [bootstrapped, setBootstrapped] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -117,7 +126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const session = await response.json();
         if (active && session.email && session.email === profile.email) {
           setDesignVersion(readDesignVersion(profile.email));
-          setProgressStickers(readProgressStickers(profile.email));
+          setProgressStickers(readProgressStickers(profile.email, STICKER_PACKS));
           setUser(profile);
           setIsAdmin(session.role === "admin");
         }
@@ -151,6 +160,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setGradesStatus("ready");
       })
       .catch(() => { if (active) setGradesStatus("error"); });
+    fetch("/api/stickers", { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!active || !Array.isArray(data.packs) || data.packs.length === 0) return;
+        setStickerPacks(data.packs);
+        setProgressStickers(readProgressStickers(user.email, data.packs));
+      })
+      .catch(() => {});
     fetch(`/api/schedule?email=${encodeURIComponent(user.email)}`)
       .then(async res => {
         if (!active) return;
@@ -171,6 +189,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
     return () => { active = false; };
   }, [user]);
+
+  const stickersById = useMemo<Record<string, StickerOption>>(
+    () =>
+      Object.fromEntries(
+        stickerPacks.flatMap((pack) => pack.stickers.map((sticker) => [sticker.id, sticker]))
+      ),
+    [stickerPacks]
+  );
 
   const courseByCode = useMemo(() => {
     const map = new Map<string, Course>();
@@ -244,7 +270,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   function handleAuthenticated(nextUser: User) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
     setDesignVersion(readDesignVersion(nextUser.email));
-    setProgressStickers(readProgressStickers(nextUser.email));
+    setProgressStickers(readProgressStickers(nextUser.email, stickerPacks));
     setUser(nextUser);
   }
 
@@ -449,15 +475,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return <LoginScreen onAuthenticated={handleAuthenticated} />;
   }
 
-  const activeStickerPack = STICKER_PACKS.find((pack) => pack.id === user.stickerPack) ?? STICKER_PACKS[0];
-  const progressSticker = activeStickerPack.stickers.find((sticker) => sticker.id === progressStickers[activeStickerPack.id])
-    ?? activeStickerPack.stickers.find((sticker) => sticker.id.endsWith("/feliz") || sticker.id.endsWith("/sonriente"))
-    ?? activeStickerPack.stickers[0];
+  const activeStickerPack =
+    stickerPacks.find((pack) => pack.id === user.stickerPack) ??
+    stickerPacks[0] ??
+    STICKER_PACKS[0];
+  const fallbackSticker =
+    stickerPacks.find((pack) => pack.stickers.length > 0)?.stickers[0] ??
+    STICKER_PACKS[0].stickers[0];
+  const progressSticker =
+    activeStickerPack.stickers.find(
+      (sticker) => sticker.id === progressStickers[activeStickerPack.id]
+    ) ??
+    activeStickerPack.stickers.find(
+      (sticker) => sticker.id.endsWith("/feliz") || sticker.id.endsWith("/sonriente")
+    ) ??
+    activeStickerPack.stickers[0] ??
+    fallbackSticker;
 
   const value: AppContextValue = {
     user,
     designVersion,
     updateDesignVersion,
+    stickerPacks,
+    stickersById,
     activeStickerPack,
     progressSticker,
     updateProgressSticker(stickerId) {
@@ -469,6 +509,100 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       setProgressStickers((previous) => ({ ...previous, [activeStickerPack.id]: stickerId }));
       return true;
+    },
+    async createStickerPack(label) {
+      const res = await fetch("/api/stickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "pack", label }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.pack) {
+        throw new Error(data?.error ?? "No se pudo crear el pack.");
+      }
+      setStickerPacks(data.packs);
+      return data.pack as StickerPack;
+    },
+    async updateStickerPackLabel(id, label) {
+      const res = await fetch("/api/stickers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "pack", id, label }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.packs) {
+        throw new Error(data?.error ?? "No se pudo editar el pack.");
+      }
+      setStickerPacks(data.packs);
+    },
+    async deleteStickerPack(id) {
+      const res = await fetch(
+        `/api/stickers?entity=pack&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.packs) {
+        throw new Error(data?.error ?? "No se pudo eliminar el pack.");
+      }
+      setStickerPacks(data.packs);
+      const deletedSet = new Set<string>(data.deletedStickerIds ?? []);
+      if (deletedSet.size > 0) {
+        setStickers((prev) => {
+          const next: Record<string, string> = {};
+          for (const [code, stickerId] of Object.entries(prev)) {
+            if (!deletedSet.has(stickerId)) next[code] = stickerId;
+          }
+          return next;
+        });
+      }
+      if (user.stickerPack === id && data.fallbackPackId) {
+        const updatedUser = { ...user, stickerPack: data.fallbackPackId };
+        setUser(updatedUser);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+      }
+    },
+    async createSticker(packId, label, imageData) {
+      const res = await fetch("/api/stickers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "sticker", packId, label, imageData }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.sticker) {
+        throw new Error(data?.error ?? "No se pudo agregar el sticker.");
+      }
+      setStickerPacks(data.packs);
+      return data.sticker as StickerOption;
+    },
+    async updateSticker(id, label, imageData) {
+      const res = await fetch("/api/stickers", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ entity: "sticker", id, label, imageData }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.packs) {
+        throw new Error(data?.error ?? "No se pudo editar el sticker.");
+      }
+      setStickerPacks(data.packs);
+    },
+    async deleteSticker(id) {
+      const res = await fetch(
+        `/api/stickers?entity=sticker&id=${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.packs) {
+        throw new Error(data?.error ?? "No se pudo eliminar el sticker.");
+      }
+      setStickerPacks(data.packs);
+      setStickers((prev) => {
+        const next: Record<string, string> = {};
+        for (const [code, stickerId] of Object.entries(prev)) {
+          if (stickerId !== id) next[code] = stickerId;
+        }
+        return next;
+      });
     },
     courses,
     statuses,

@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
 import { useApp } from "@/lib/AppContext";
-import { CAREERS, type DesignVersion } from "@/lib/types";
+import { CAREERS, isDynamicStickerSrc, type DesignVersion } from "@/lib/types";
 import { IconCalendar, IconLogout, Star } from "@/components/doodles";
 
 const DESIGN_OPTIONS: { value: DesignVersion; label: string; description: string }[] = [
@@ -210,7 +210,7 @@ export default function AjustesPage() {
               <h2 id="personalization-title" className="font-display text-lg font-extrabold">Personalización</h2>
               <Link href="/ajustes/stickers" className="mt-4 flex items-center gap-3 rounded-2xl border border-[#e2e7d9] bg-[#f0f3e8] p-3 transition-colors hover:border-[#9eb698] hover:bg-[#e7efdb]">
                 <div className="relative size-16 shrink-0 rounded-xl bg-[#e4e9d5]">
-                  <Image src={progressSticker.src} alt="" fill sizes="64px" className="object-contain p-1.5" />
+                  <Image src={progressSticker.src} alt="" fill sizes="64px" unoptimized={isDynamicStickerSrc(progressSticker.src)} className="object-contain p-1.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-extrabold">Pack de stickers</p>
