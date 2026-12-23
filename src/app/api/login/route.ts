@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   const rows = await sql`
     SELECT email, name, career, password_hash, current_semester,
            baseline_average, baseline_semester_average, baseline_credits, baseline_course_codes,
-           sticker_pack
+           sticker_pack, (avatar_data IS NOT NULL) AS has_avatar, avatar_updated_at
     FROM users
     WHERE email = ${email}
   `;
@@ -44,13 +44,25 @@ export async function POST(req: NextRequest) {
       baselineCredits: user.baseline_credits,
       baselineCourseCodes: user.baseline_course_codes ?? [],
       stickerPack: user.sticker_pack,
+      avatarUrl: user.has_avatar
+        ? `/api/avatar?email=${encodeURIComponent(user.email)}&v=${user.avatar_updated_at ? new Date(String(user.avatar_updated_at)).getTime() : 1}`
+        : null,
     },
   });
 }
 
 export async function GET() {
   const user = await sessionUser();
-  return NextResponse.json({email:user?.email ?? null, role:user?.role ?? null});
+  if (!user) return NextResponse.json({ email: null, role: null, avatarUrl: null });
+  const rows = await sql`
+    SELECT (avatar_data IS NOT NULL) AS has_avatar, avatar_updated_at
+    FROM users WHERE id = ${user.id}
+  `;
+  const row = rows[0];
+  const avatarUrl = row?.has_avatar
+    ? `/api/avatar?email=${encodeURIComponent(user.email)}&v=${row.avatar_updated_at ? new Date(String(row.avatar_updated_at)).getTime() : 1}`
+    : null;
+  return NextResponse.json({ email: user.email, role: user.role, avatarUrl });
 }
 
 export async function DELETE() {

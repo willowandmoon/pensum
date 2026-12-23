@@ -21,8 +21,8 @@ function timeToMinutes(t: string): number {
 
 const labels = { class: "Clase", task: "Entrega", exam: "Examen" };
 const colors = { class: "bg-blue-100", task: "bg-amber-100", exam: "bg-pink-100" };
-const btn = "rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold hover:shadow-hard-sm";
-const field = "mt-1 block w-full rounded-xl border-2 border-ink bg-white p-2 font-semibold";
+const btn = "rounded-xl border border-ink px-3 py-2 text-sm font-bold transition hover:bg-paper-deep";
+const field = "mt-1 block w-full rounded-xl border border-ink bg-white p-2 font-semibold";
 const keyOf = (date: Date) => [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
 const weekday = (date: Date) => (date.getDay()+6)%7;
 const shift = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n, 12);
@@ -30,7 +30,8 @@ const short = (d: Date) => d.toLocaleDateString("es-CO", {day:"numeric", month:"
 const timestamp = (b: ScheduleBlock) => new Date(b.date+"T"+b.startTime).getTime();
 
 export default function CalendarioPage() {
-  const { isAdmin, setCancelled, eventTypes, courses, statuses, scheduleBlocks, saveScheduleBlock, deleteScheduleBlock } = useApp();
+  const { isAdmin, designVersion, setCancelled, eventTypes, courses, statuses, scheduleBlocks, saveScheduleBlock, deleteScheduleBlock } = useApp();
+  const isFolia = designVersion === "folia";
   const [view,setView] = useState("Semana");
   const [grid,setGrid] = useState(true);
   const [slots,setSlots] = useState<Slot[]>([]);
@@ -185,7 +186,7 @@ export default function CalendarioPage() {
           <h1 className="font-display text-2xl font-bold">Mi horario</h1>
           <p className="text-sm font-semibold text-ink/70">Eventos semanales y recordatorios</p>
         </div>
-        <button className={btn+" bg-grass text-white shadow-hard-sm"} onClick={()=>open()}>+ Agendar</button>
+        <button className={btn + (isFolia ? " bg-grass text-white shadow-hard-sm" : " !border-cobalt bg-cobalt text-white hover:!bg-cobalt/90 shadow-sm")} onClick={()=>open()}>+ Agendar</button>
       </div>
       {upcoming.length>0 && <section className="mb-5">
         <h2 className="font-bold mb-2">Próximos recordatorios</h2>
@@ -198,17 +199,17 @@ export default function CalendarioPage() {
         </div>
       </section>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1">
-          {["Semana","Mes"].map(v=><button key={v} aria-pressed={view===v} className={btn+(view===v?" bg-ink text-cream":" bg-cream")} onClick={()=>setView(v)}>{v}</button>)}
+        <div className={isFolia ? "flex gap-1" : "flex gap-1 rounded-xl border border-[#d9caa8] bg-cream p-1"}>
+          {["Semana","Mes"].map(v=><button key={v} aria-pressed={view===v} className={isFolia ? btn+(view===v?" bg-ink text-cream":" bg-cream") : `rounded-lg px-3 py-1.5 text-xs font-bold transition ${view===v ? "bg-cobalt text-cream" : "text-ink/70 hover:bg-paper-deep"}`} onClick={()=>setView(v)}>{v}</button>)}
         </div>
-        <div className="flex gap-1">
-          {["Lista","Cuadrícula"].map((v,i)=><button key={v} aria-pressed={grid===!!i} className={btn+(grid===!!i?" bg-cobalt text-white":" bg-cream")} onClick={()=>setGrid(!!i)}>{v}</button>)}
+        <div className={isFolia ? "flex gap-1" : "flex gap-1 rounded-xl border border-[#d9caa8] bg-cream p-1"}>
+          {["Lista","Cuadrícula"].map((v,i)=><button key={v} aria-pressed={grid===!!i} className={isFolia ? btn+(grid===!!i?" bg-cobalt text-white":" bg-cream") : `rounded-lg px-3 py-1.5 text-xs font-bold transition ${grid===!!i ? "bg-cobalt text-cream" : "text-ink/70 hover:bg-paper-deep"}`} onClick={()=>setGrid(!!i)}>{v}</button>)}
         </div>
         {<div className="flex flex-wrap items-center gap-2 text-sm font-bold">
-          <button className={btn} onClick={()=>{setCursor(new Date()); if (isMobile && grid) scrollToDayCol(todayStartCol, "smooth")}}>Hoy</button>
-          <button aria-label="Anterior" className={btn} onClick={()=>navigate(-1)}>‹</button>
-          <span aria-live="polite">{month ? first.toLocaleDateString("es-CO",{month:"long",year:"numeric"}) : short(first)+" – "+short(days[6])+" "+days[6].getFullYear()}</span>
-          <button aria-label="Siguiente" className={btn} onClick={()=>navigate(1)}>›</button>
+          <button className={isFolia ? btn : "rounded-xl border border-[#d9caa8] bg-cream px-3 py-1.5 text-xs font-bold hover:bg-paper-deep"} onClick={()=>{setCursor(new Date()); if (isMobile && grid) scrollToDayCol(todayStartCol, "smooth")}}>Hoy</button>
+          <button aria-label="Anterior" className={isFolia ? btn : "rounded-xl border border-[#d9caa8] bg-cream px-2.5 py-1.5 text-xs font-bold hover:bg-paper-deep"} onClick={()=>navigate(-1)}>‹</button>
+          <span aria-live="polite" className="text-xs sm:text-sm">{month ? first.toLocaleDateString("es-CO",{month:"long",year:"numeric"}) : short(first)+" – "+short(days[6])+" "+days[6].getFullYear()}</span>
+          <button aria-label="Siguiente" className={isFolia ? btn : "rounded-xl border border-[#d9caa8] bg-cream px-2.5 py-1.5 text-xs font-bold hover:bg-paper-deep"} onClick={()=>navigate(1)}>›</button>
         </div>}
       </div>
       {grid && (

@@ -63,10 +63,12 @@ export default function PlannerGrid({
   blocks,
   courseByCode,
   onSelectCourse,
+  isFolia = false,
 }: {
   blocks: PlannerBlock[];
   courseByCode: Map<string, Course>;
   onSelectCourse?: (courseCode: string) => void;
+  isFolia?: boolean;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -114,7 +116,7 @@ export default function PlannerGrid({
   }, [blocks, dayIndices]);
 
   const clampedStart = Math.min(dayWindowStart, maxWindowStart);
-  const rowHeight = 40;
+  const rowHeight = isFolia ? 44 : 40;
 
   function scrollToCol(col: number) {
     const el = scrollRef.current;
@@ -136,7 +138,7 @@ export default function PlannerGrid({
 
   return (
     <div className="min-w-0">
-      <div className="mb-2 flex items-center justify-between gap-2 rounded-2xl border-2 border-ink bg-cream px-2.5 py-1.5 text-xs font-bold shadow-hard-sm md:hidden">
+      <div className={isFolia ? "mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#dce3d3] bg-[#f0f3e8] px-2.5 py-1.5 text-xs font-bold md:hidden" : "mb-2 flex items-center justify-between gap-2 rounded-2xl border-2 border-ink bg-cream px-2.5 py-1.5 text-xs font-bold shadow-hard-sm md:hidden"}>
         <button
           type="button"
           aria-label="Ver días anteriores"
@@ -161,7 +163,7 @@ export default function PlannerGrid({
         </button>
       </div>
 
-      <div className="rounded-3xl border-[2.5px] border-ink bg-cream p-2.5 shadow-hard sm:p-4">
+      <div className={isFolia ? "rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-2.5 sm:p-4" : "rounded-2xl border border-[#d9caa8] bg-cream p-2.5 shadow-hard sm:p-4"}>
         <div
           ref={scrollRef}
           onScroll={(e) => handleScroll(e.currentTarget)}
@@ -176,13 +178,13 @@ export default function PlannerGrid({
               gridTemplateColumns: `52px repeat(${dayIndices.length}, minmax(0, 1fr))`,
             }}
           >
-            <div className="sticky top-0 left-0 z-30 bg-cream" />
+            <div className={isFolia ? "sticky top-0 left-0 z-30 bg-[#f0f3e8]" : "sticky top-0 left-0 z-30 bg-paper-deep/80"} />
             {dayIndices.map((day) => {
               const count = (byDay.get(day) ?? []).length;
               return (
                 <div
                   key={day}
-                  className="sticky top-0 z-10 snap-start border-b border-ink/20 bg-cream py-2 text-center text-xs font-bold"
+                  className={isFolia ? "sticky top-0 z-10 snap-start border-b border-[#dce3d3] bg-[#f0f3e8] py-3 text-center text-xs font-extrabold text-[#315c3f]" : "sticky top-0 z-10 snap-start border-b border-[#d9caa8] bg-paper-deep/80 py-2.5 text-center text-xs font-bold text-ink"}
                 >
                   <span>{DAY_LABELS[day]}</span>
                   {count === 0 && (
@@ -194,12 +196,12 @@ export default function PlannerGrid({
               );
             })}
 
-            <div className="sticky left-0 z-20 bg-cream">
+            <div className={isFolia ? "sticky left-0 z-20 bg-[#fdf9f2]" : "sticky left-0 z-20 bg-cream"}>
               {hours.map((h) => (
                 <div
                   key={h}
                   style={{ height: rowHeight }}
-                  className="border-t border-ink/15 pr-1 text-[11px] font-bold tabular-nums text-ink/55"
+                    className={isFolia ? "border-t border-[#e3e0d4] pr-1 text-[11px] font-semibold tabular-nums text-[#627567]" : "border-t border-ink/15 pr-1 text-[11px] font-bold tabular-nums text-ink/55"}
                 >
                   {String(h).padStart(2, "0")}:00
                 </div>
@@ -209,12 +211,12 @@ export default function PlannerGrid({
             {dayIndices.map((day) => {
               const positioned = byDay.get(day) ?? [];
               return (
-                <div key={day} className="relative border-l border-ink/15">
+                <div key={day} className={isFolia ? "relative border-l border-[#e3e0d4]" : "relative border-l border-ink/15"}>
                   {hours.map((h) => (
                     <div
                       key={h}
                       style={{ height: rowHeight }}
-                      className="border-t border-ink/15"
+                      className={isFolia ? "border-t border-[#e3e0d4]" : "border-t border-ink/15"}
                     />
                   ))}
                   {positioned.map(({ block, col, totalCols }, idx) => {
@@ -233,18 +235,23 @@ export default function PlannerGrid({
                         onClick={() => onSelectCourse?.(block.courseCode)}
                         title={`${course?.name ?? block.courseCode} · ${block.groupLabel}${block.note ? ` · ${block.note}` : ""} (${block.startTime}–${block.endTime})`}
                         className={[
-                          "absolute overflow-hidden rounded-xl border-2 px-1.5 py-1 text-left text-[11px] font-bold leading-tight transition hover:z-20 hover:brightness-95",
+                          isFolia ? "absolute overflow-hidden rounded-lg border border-l-[3px] px-1.5 py-1 text-left text-[12px] font-bold leading-tight transition hover:z-20 hover:brightness-95" : "absolute overflow-hidden rounded-xl border border-ink/20 px-1.5 py-1 text-left text-[11px] font-bold leading-tight transition hover:z-20 hover:brightness-95",
                           block.hasConflict
                             ? "border-dashed border-red-700 bg-red-100 text-red-950 ring-1 ring-red-600"
-                            : "border-ink",
+                            : "",
                         ].join(" ")}
                         style={{
                           top: top + 1,
                           height: height - 2,
                           left: `calc(${leftPct}% + 2px)`,
                           width: `calc(${widthPct}% - 4px)`,
-                          backgroundColor: block.hasConflict ? undefined : area?.bg ?? "var(--color-cobalt)",
-                          color: block.hasConflict ? undefined : area?.text ?? "var(--color-cream)",
+                          backgroundColor: block.hasConflict
+                            ? undefined
+                            : isFolia
+                              ? `color-mix(in srgb, ${area?.bg ?? "var(--color-cobalt)"} 18%, #fffdf7)`
+                              : area?.bg ?? "var(--color-cobalt)",
+                          borderColor: isFolia && !block.hasConflict ? area?.bg ?? "var(--color-cobalt)" : undefined,
+                          color: block.hasConflict ? undefined : isFolia ? "var(--color-ink)" : area?.text ?? "var(--color-cream)",
                         }}
                       >
                         {block.hasConflict && (

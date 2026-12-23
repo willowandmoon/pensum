@@ -15,6 +15,7 @@ import { AREA_ORDER, Course, DesignVersion, EvaluationSettings, EventType, Grade
 
 const STORAGE_KEY = "pensum-user";
 const LAST_DESIGN_KEY = "pensum-design:last";
+const SIDEBAR_OPEN_KEY = "pensum-sidebar-open";
 const designStorageKey = (email: string) => `pensum-design:${email}`;
 const progressStickerStorageKey = (email: string, packId: string) => `pensum-progress-sticker:${email}:${packId}`;
 
@@ -47,6 +48,8 @@ interface AppContextValue {
   user: User;
   designVersion: DesignVersion;
   updateDesignVersion: (version: DesignVersion) => void;
+  sidebarOpen: boolean;
+  toggleSidebar: () => void;
   stickerPacks: StickerPack[];
   stickersById: Record<string, StickerOption>;
   activeStickerPack: StickerPack;
@@ -98,6 +101,7 @@ interface AppContextValue {
     cumulativeAverage: number | null
   ) => Promise<{ ok: boolean; error?: string }>;
   updateStickerPack: (packId: string) => Promise<{ ok: boolean; error?: string }>;
+  updateAvatar: (avatarData: string | null) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
 }
 
@@ -112,6 +116,7 @@ export function useApp(): AppContextValue {
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [designVersion, setDesignVersion] = useState<DesignVersion>("classic");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [stickerPacks, setStickerPacks] = useState<StickerPack[]>(STICKER_PACKS);
   const [progressStickers, setProgressStickers] = useState<Record<string, string>>({});
   const [bootstrapped, setBootstrapped] = useState(false);
@@ -130,7 +135,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     async function restore() {
       try {
-        if (active) setDesignVersion(readLastDesignVersion());
+        if (active) {
+          setDesignVersion(readLastDesignVersion());
+          setSidebarOpen(localStorage.getItem(SIDEBAR_OPEN_KEY) !== "false");
+        }
         const saved = localStorage.getItem(STORAGE_KEY);
         if (!saved) return;
         const profile = JSON.parse(saved);
@@ -141,7 +149,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           localStorage.setItem(LAST_DESIGN_KEY, nextDesign);
           setDesignVersion(nextDesign);
           setProgressStickers(readProgressStickers(profile.email, STICKER_PACKS));
-          setUser(profile);
+          const syncedProfile = { ...profile, avatarUrl: session.avatarUrl ?? profile.avatarUrl ?? null };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(syncedProfile));
+          setUser(syncedProfile);
           setIsAdmin(session.role === "admin");
         }
       } catch {
@@ -295,6 +305,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(designStorageKey(user.email), version);
     localStorage.setItem(LAST_DESIGN_KEY, version);
     setDesignVersion(version);
+  }
+
+  function toggleSidebar() {
+    setSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_OPEN_KEY, String(next));
+      } catch {
+        // Ignorar errores de almacenamiento
+      }
+      return next;
+    });
   }
 
   function logout() {
@@ -486,6 +508,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  const updateAvatar = useCallback(
+    async (avatarData: string | null) => {
+      if (!user) return { ok: false, error: "No hay sesión activa." };
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: user.email, avatarData }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.user) {
+        return { ok: false, error: data?.error ?? "No se pudo guardar la foto." };
+      }
+      setUser(data.user);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.user));
+      return { ok: true };
+    },
+    [user]
+  );
+
   if (!bootstrapped) return null;
 
   if (!user) {
@@ -518,6 +559,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     user,
     designVersion,
     updateDesignVersion,
+    sidebarOpen,
+    toggleSidebar,
     stickerPacks,
     stickersById,
     activeStickerPack,
@@ -702,6 +745,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     updateCurrentSemester,
     updateBaselineAverages,
     updateStickerPack,
+    updateAvatar,
     logout,
   };
 
@@ -709,7 +753,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider value={value}>
       <div data-design={designVersion} className="relative min-h-screen lg:flex">
         <Sidebar />
-        <main className="min-w-0 flex-1 pb-20 lg:pb-0">{children}</main>
+        <main className={`min-w-0 flex-1 pb-20 lg:pb-0 ${sidebarOpen ? "" : "lg:pl-14"}`}>{children}</main>
       </div>
     </AppContext.Provider>
   );

@@ -12,8 +12,6 @@ const NEXT_STATUS: Record<Status, Status> = {
   completed: "pending",
 };
 
-const TILT = ["tilt-1", "tilt-2", "tilt-3", "tilt-4"];
-
 export default function CourseCard({
   course,
   isFolia,
@@ -22,7 +20,6 @@ export default function CourseCard({
   denied = false,
   dimmed,
   highlighted,
-  index = 0,
   sticker = null,
   onCycle,
   onHoverChange,
@@ -51,18 +48,15 @@ export default function CourseCard({
   const isCompleted = visual === "completed";
   const isCurrent = visual === "current";
   const isBlocked = visual === "blocked";
-  const tilt = TILT[index % TILT.length];
 
   return (
     <div
       className={[
-        "group relative transition-opacity duration-200",
-        isFolia ? "grid min-w-0" : `h-full ${tilt}`,
+        "group relative grid min-w-0 transition-opacity duration-200",
         dimmed ? "opacity-30" : "opacity-100",
       ].join(" ")}
     >
-      {/* sticker elegido por el usuario para esta materia ya vista (o botón
-          para elegir uno, en vez de la cinta genérica de antes) */}
+      {/* sticker elegido por el usuario para esta materia ya vista */}
       {isCompleted && onOpenStickerPicker && (
         <button
           type="button"
@@ -71,16 +65,22 @@ export default function CourseCard({
             onOpenStickerPicker(course.code);
           }}
           title={stickerInfo ? `Sticker: ${stickerInfo.label} (clic para cambiar)` : "Elegir un sticker"}
-          className={`absolute z-20 flex items-center justify-center transition hover:scale-110 ${isFolia ? (stickerInfo ? "-right-3 -bottom-3 h-[76px] w-[76px] min-[900px]:-right-5" : "right-1 bottom-1 h-8 w-9 rounded-lg hover:bg-[#d3e3c6] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cobalt") : "-right-3 -top-3 h-11 w-11 rotate-[12deg] hover:rotate-0"}`}
+          className={`absolute z-20 flex items-center justify-center transition hover:scale-110 ${
+            stickerInfo
+              ? "-right-3 -bottom-3 h-[76px] w-[76px] min-[900px]:-right-5"
+              : isFolia
+                ? "right-1 bottom-1 h-8 w-9 rounded-lg hover:bg-[#d3e3c6] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cobalt"
+                : "right-1.5 bottom-1.5 h-8 w-8 rounded-full border border-dashed border-ink/40 bg-cream text-base font-bold text-ink/70 hover:bg-white"
+          }`}
         >
           {stickerInfo ? (
             <Image
               src={stickerInfo.src}
               alt={stickerInfo.label}
-              width={isFolia ? 76 : 44}
-              height={isFolia ? 76 : 44}
+              width={76}
+              height={76}
               unoptimized={isDynamicStickerSrc(stickerInfo.src)}
-              className={`${isFolia ? "h-[76px] w-[76px]" : "h-11 w-11"} shrink-0 object-contain drop-shadow-[1px_2px_0_rgba(26,26,26,0.35)]`}
+              className="h-[76px] w-[76px] shrink-0 object-contain drop-shadow-[0_2px_3px_rgba(26,26,26,0.22)]"
               draggable={false}
             />
           ) : isFolia ? (
@@ -89,30 +89,9 @@ export default function CourseCard({
               <Sparkle className="absolute right-0 top-0 h-3 w-3 text-[#cba049] [&>path]:stroke-none" />
             </span>
           ) : (
-            <span
-              aria-hidden="true"
-              className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-dashed bg-cream text-xs font-bold text-ink/50"
-              style={{ borderColor: "var(--color-ink)" }}
-            >
-              +
-            </span>
+            <span aria-hidden="true" className="leading-none">+</span>
           )}
         </button>
-      )}
-
-      {/* anillo punteado para "este semestre" */}
-      {isCurrent && !isFolia && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-1.5 z-0 rounded-2xl border-2 border-dashed"
-          style={{ borderColor: "var(--color-ink)" }}
-        />
-      )}
-
-      {/* destello de esquina para "este semestre" (fuera del botón para no
-          quedar recortado por el overflow-hidden de la franja de área) */}
-      {isCurrent && !isFolia && (
-        <Sparkle className="pointer-events-none absolute -right-2 -top-2 z-20 h-4 w-4 text-cobalt drop-shadow" />
       )}
 
       <button
@@ -130,26 +109,30 @@ export default function CourseCard({
           "relative z-10 flex w-full flex-col justify-between overflow-hidden text-left",
           isFolia
             ? "folia-course-card min-h-[92px] gap-1 rounded-[16px] border-[3px] py-0.5 pl-3 pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
-            : "h-full gap-1 rounded-2xl border-[2.5px] py-2.5 pl-4 pr-3",
-          "transition-transform duration-200 outline-none",
-          "hover:-translate-y-1 hover:rotate-0 focus-visible:-translate-y-1 focus-visible:rotate-0",
-          isFolia ? (highlighted ? "-translate-y-1" : "") : highlighted || isCurrent ? "shadow-hard-lg -translate-y-1 rotate-0" : "shadow-hard",
-          isBlocked ? (isFolia ? "cursor-not-allowed" : "cursor-not-allowed border-dashed") : "",
+            : "classic-course-card min-h-[92px] gap-1 rounded-[16px] border-[2px] py-1 pl-3.5 pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt",
+          "transition-all duration-200 outline-none",
+          "hover:-translate-y-1 focus-visible:-translate-y-1",
+          isFolia ? (highlighted ? "-translate-y-1" : "") : highlighted || isCurrent ? "-translate-y-1 ring-2 ring-cobalt/35" : "",
+          isBlocked ? "cursor-not-allowed" : "",
           denied ? "animate-[shake_0.4s_ease-in-out]" : "",
         ].join(" ")}
         style={{
           "--course-state-color": state.bg,
           background: isFolia ? `var(--folia-${visual}-surface)` : state.bg,
           color: isFolia ? "var(--color-ink)" : state.text,
-          borderColor: denied ? "var(--color-tomato)" : isFolia ? state.bg : state.border,
+          borderColor: denied
+            ? "var(--color-tomato)"
+            : isFolia
+              ? state.bg
+              : "rgba(26, 26, 26, 0.24)",
         } as CSSProperties}
       >
         {/* franja de color por área, bien visible en el borde izquierdo */}
         <span
           aria-hidden="true"
           title={area.label}
-          className={`absolute inset-y-0 left-0 ${isFolia ? "w-1" : "w-2.5"}`}
-          style={{ background: area.bg, borderRight: isFolia ? undefined : "2px solid var(--color-ink)" }}
+          className={`absolute inset-y-0 left-0 ${isFolia ? "w-1" : "w-2"}`}
+          style={{ background: area.bg }}
         />
 
         {isFolia ? (
@@ -172,20 +155,22 @@ export default function CourseCard({
           </>
         ) : (
           <>
-            <div className="flex items-start justify-between gap-2">
-              <span className={`font-display text-[13px] font-semibold leading-snug ${isCompleted ? "line-through opacity-70" : ""}`}>
+            <div className={`flex flex-auto items-center ${isCompleted && stickerInfo ? "pr-14 min-[900px]:pr-12" : ""}`}>
+              <span className="min-w-0 font-display text-[20px] font-bold leading-[1.2] break-words">
                 {course.name}
               </span>
-              <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-cream font-display text-[11px] font-bold text-ink">
-                {course.credits}
-              </span>
             </div>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1 rounded-full border-2 border-ink bg-cream px-2 py-0.5 font-sans text-[9px] font-extrabold uppercase tracking-wide text-ink">
-                {isCompleted && <Check className="h-2.5 w-2.5 text-grass" />}
-                {isCurrent && <Sparkle className="h-2.5 w-2.5 text-cobalt" />}
-                {isBlocked && <Lock className="h-2.5 w-2.5 text-ink" />}
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-cream px-2.5 py-0.5 text-center text-[15px] font-extrabold leading-[1.25] text-ink">
+                {isCompleted && <Check className="h-3.5 w-3.5 text-grass" />}
+                {isCurrent && <Sparkle className="h-3.5 w-3.5 text-cobalt" />}
+                {isBlocked && <Lock className="h-3.5 w-3.5 text-ink" />}
                 {state.label}
+              </span>
+              <span className="inline-flex items-baseline gap-0.5 whitespace-nowrap font-bold leading-[1.25] opacity-90" title={`${course.credits} ${course.credits === 1 ? "crédito" : "créditos"}`}>
+                <span className="text-[17px]">{course.credits}</span>
+                <span aria-hidden="true" className="text-[13px] font-semibold">cr.</span>
+                <span className="sr-only">{course.credits === 1 ? " crédito" : " créditos"}</span>
               </span>
             </div>
           </>

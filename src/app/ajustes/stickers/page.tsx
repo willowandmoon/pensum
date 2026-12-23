@@ -264,18 +264,16 @@ export default function StickersPage() {
   const previewSrc = stickerImageData ?? editingSticker?.src ?? null;
 
   // Style tokens shared cleanly between Folia and Clásico
-  const containerClass = isFolia
-    ? "mx-auto w-full max-w-[1320px] space-y-5 px-4 py-6 sm:px-6 sm:py-7 lg:px-8"
-    : "mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6 sm:py-7 lg:px-8";
+  const containerClass = "mx-auto w-full max-w-[1320px] space-y-5 px-4 py-6 sm:px-6 sm:py-7 lg:px-8";
   const panelClass = isFolia
     ? "min-w-0 rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-4 sm:p-6"
-    : "min-w-0 rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard";
+    : "min-w-0 rounded-2xl border border-[#d9caa8] bg-cream p-4 shadow-hard sm:p-6";
   const primaryBtnClass = isFolia
     ? "inline-flex items-center justify-center gap-2 rounded-xl bg-[#194d31] px-4 py-2.5 text-sm font-bold text-[#faf4e5] transition-colors hover:bg-[#28613c] disabled:opacity-50"
-    : "inline-flex items-center justify-center gap-2 rounded-xl border-2 border-ink bg-cobalt px-4 py-2 text-sm font-bold text-cream shadow-hard-sm transition hover:-translate-y-0.5 disabled:opacity-50";
+    : "inline-flex items-center justify-center gap-2 rounded-xl bg-cobalt px-4 py-2.5 text-sm font-bold text-cream transition hover:bg-cobalt/90 disabled:opacity-50";
   const inputClass = isFolia
     ? "w-full min-w-0 rounded-xl border border-[#cbd5c5] bg-[#fffdf7] px-3.5 py-2.5 text-sm font-semibold text-ink outline-none focus:border-cobalt focus:ring-2 focus:ring-[#dce8d4]"
-    : "w-full min-w-0 rounded-xl border-2 border-ink bg-white px-3 py-2 text-sm font-semibold text-ink outline-none";
+    : "w-full min-w-0 rounded-xl border border-[#d9caa8] bg-paper px-3.5 py-2.5 text-sm font-semibold text-ink outline-none focus:border-cobalt focus:bg-white focus:ring-2 focus:ring-cobalt/15";
 
   const feedbackBanners = (
     <>
@@ -963,7 +961,7 @@ export default function StickersPage() {
           className={
             isFolia
               ? "shrink-0 rounded-xl bg-[#e4ecd7] px-4 py-2.5 text-sm font-extrabold text-[#103622] transition-colors hover:bg-[#f4eddb] disabled:opacity-50"
-              : primaryBtnClass
+              : "shrink-0 rounded-xl bg-cobalt px-4 py-2.5 text-sm font-bold text-cream transition hover:bg-cobalt/90 disabled:opacity-50"
           }
         >
           Cambiar sticker
@@ -1055,8 +1053,8 @@ export default function StickersPage() {
                       ? "border-[#83a57e] bg-[#eef3e6] ring-1 ring-[#83a57e]"
                       : "border-[#e2e0d4] bg-[#fffdf7] hover:border-[#a2ba9d] hover:shadow-[0_6px_18px_rgb(24_61_41/6%)]"
                     : isActive
-                      ? "border-2 border-ink bg-paper-deep shadow-hard-sm"
-                      : "border-2 border-ink/25 bg-cream hover:border-ink",
+                      ? "border-tangerine bg-paper-deep ring-1 ring-tangerine"
+                      : "border-[#d9caa8] bg-paper/45 hover:border-cobalt/50 hover:shadow-[0_4px_14px_rgb(26_26_26/6%)]",
                 ].join(" ")}
               >
                 {/* Cabecera de la tarjeta */}
@@ -1179,7 +1177,9 @@ export default function StickersPage() {
                           ? isActive
                             ? "bg-[#fdfaf2]/90"
                             : "bg-[#f5f0e4] hover:bg-[#eef3e6]"
-                          : "bg-paper-deep/50 hover:bg-paper-deep",
+                          : isActive
+                            ? "bg-cream"
+                            : "bg-paper-deep/65 hover:bg-paper-deep",
                       ].join(" ")}
                     >
                       {pack.stickers.length > 0 ? (

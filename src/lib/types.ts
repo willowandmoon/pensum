@@ -143,6 +143,8 @@ export interface User {
   baselineCourseCodes: string[];
   // Pack de stickers activo (id de STICKER_PACKS) para decorar materias vistas.
   stickerPack: string;
+  // URL de foto de perfil del usuario (si subió una en Ajustes).
+  avatarUrl?: string | null;
 }
 
 export interface Course {

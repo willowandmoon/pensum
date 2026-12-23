@@ -88,9 +88,21 @@ body {
   80% { transform: translateX(3px); }
 }
 
+@keyframes prereq-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.prereq-lines-fade {
+  animation: prereq-fade-in 160ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tilt-1, .tilt-2, .tilt-3, .tilt-4 {
     transform: none !important;
+  }
+  .prereq-lines-fade {
+    animation: none;
   }
 }
 
@@ -379,4 +391,128 @@ body {
 [data-design="folia"] .folia-course-card:hover,
 [data-design="folia"] .folia-course-card:focus-visible {
   box-shadow: 0 4px 8px color-mix(in srgb, var(--course-state-color) 30%, transparent);
+}
+
+/* ==========================================================================
+   Diseño Clásico renovado (paleta original vibrante, estructura limpia)
+   ========================================================================== */
+[data-design="classic"] {
+  --classic-border: #d9caa8;
+}
+
+[data-design="classic"] .shadow-hard-sm {
+  box-shadow: 0 1px 2px rgb(26 26 26 / 8%);
+}
+
+[data-design="classic"] .shadow-hard {
+  box-shadow: 0 2px 10px rgb(26 26 26 / 6%);
+}
+
+[data-design="classic"] .shadow-hard-lg {
+  box-shadow: 0 10px 26px rgb(26 26 26 / 12%);
+}
+
+[data-design="classic"] .tilt-1,
+[data-design="classic"] .tilt-2,
+[data-design="classic"] .tilt-3,
+[data-design="classic"] .tilt-4 {
+  transform: none;
+}
+
+[data-design="classic"] main .border-ink,
+[data-design="classic"] dialog.border-ink,
+[data-design="classic"] dialog .border-ink {
+  border-width: 1.5px;
+  border-color: var(--classic-border);
+}
+
+[data-design="classic"] main .bg-cobalt.border-ink,
+[data-design="classic"] dialog .bg-cobalt.border-ink {
+  border-color: var(--color-cobalt);
+}
+
+[data-design="classic"] main .bg-grass.border-ink,
+[data-design="classic"] dialog .bg-grass.border-ink {
+  border-color: var(--color-grass);
+}
+
+[data-design="classic"] main h1 {
+  color: var(--color-ink);
+  font-size: clamp(1.5rem, 2vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+[data-design="classic"] .classic-sidebar {
+  border-right: 1.5px solid #dfd1b0;
+  background: var(--color-cream);
+}
+
+[data-design="classic"] .classic-sidebar .sidebar-nav-link {
+  min-height: 2.65rem;
+  border-width: 1px;
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  box-shadow: none;
+}
+
+[data-design="classic"] .classic-sidebar .sidebar-nav-link[aria-current="page"] {
+  border-color: var(--color-cobalt);
+  background: var(--color-cobalt);
+  color: var(--color-cream);
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgb(43 95 217 / 24%);
+}
+
+[data-design="classic"] .classic-sidebar .sidebar-nav-link:not([aria-current="page"]) {
+  border-color: transparent;
+  color: rgba(26, 26, 26, 0.72);
+}
+
+[data-design="classic"] .classic-sidebar .sidebar-nav-link:not([aria-current="page"]):hover {
+  background: var(--color-paper-deep);
+  color: var(--color-ink);
+}
+
+[data-design="classic"] .sidebar-mobile-bar {
+  border-color: #dfd1b0;
+  border-width: 1.5px;
+  background: rgb(255 250 240 / 96%);
+  box-shadow: 0 2px 10px rgb(26 26 26 / 8%);
+}
+
+[data-design="classic"] main .pensum-board {
+  border: 1.5px solid var(--classic-border);
+  border-radius: 1.25rem;
+  background: var(--color-cream);
+  box-shadow: 0 2px 10px rgb(26 26 26 / 6%);
+}
+
+[data-design="classic"] .pensum-tools {
+  border-bottom: 1.5px dashed rgba(26, 26, 26, 0.16);
+}
+
+[data-design="classic"] main .pensum-zoom {
+  border: 1.5px solid var(--classic-border);
+  background: var(--color-paper-deep);
+  box-shadow: none;
+}
+
+[data-design="classic"] main .pensum-semester {
+  border: 1.5px solid rgba(26, 26, 26, 0.2);
+  box-shadow: none;
+}
+
+[data-design="classic"] .pensum-semester-summary {
+  padding-top: 0.25rem;
+  font-size: 1.25rem;
+}
+
+[data-design="classic"] .classic-course-card {
+  box-shadow: 0 2px 6px rgb(26 26 26 / 10%);
+}
+
+[data-design="classic"] .classic-course-card:hover,
+[data-design="classic"] .classic-course-card:focus-visible {
+  box-shadow: 0 6px 14px rgb(26 26 26 / 16%);
 }

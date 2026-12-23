@@ -19,6 +19,7 @@ import {
 import { IconBook, IconPlus, IconSettings, IconTrash } from "@/components/doodles";
 
 const foliaPanel = "min-w-0 rounded-[22px] border border-[#deded0] bg-[#fdf9f2]";
+const classicPanel = "min-w-0 rounded-2xl border border-[#d9caa8] bg-cream shadow-hard";
 
 export default function MateriasPage() {
   const { courses, statuses, lockedCodes, grades, designVersion } = useApp();
@@ -82,18 +83,18 @@ export default function MateriasPage() {
           className={[
             isFolia
               ? `${foliaPanel} flex-col overflow-hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-8rem)]`
-              : "flex-col rounded-3xl border-[2.5px] border-ink bg-cream shadow-hard lg:flex lg:max-h-[75vh]",
+              : `${classicPanel} flex-col overflow-hidden lg:sticky lg:top-6 lg:flex lg:max-h-[calc(100dvh-8rem)]`,
             selectedCourse ? "hidden" : "flex",
           ].join(" ")}
         >
-          <div className={isFolia ? "shrink-0 border-b border-[#e3e0d4] p-3.5" : "border-b-2 border-dashed border-ink/30 p-3"}>
+          <div className={isFolia ? "shrink-0 border-b border-[#e3e0d4] p-3.5" : "shrink-0 border-b border-[#e4d6b6] p-3"}>
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar materia..."
               aria-label="Buscar materia"
               type={isFolia ? "search" : "text"}
-              className={isFolia ? "w-full rounded-xl border border-[#daddcf] bg-[#fffdf7] px-3 py-2.5 text-sm font-semibold text-ink placeholder-ink/50 outline-none focus:border-[#719475] focus:ring-2 focus:ring-[#dce8d4]" : "w-full rounded-xl border-2 border-ink bg-cream px-3 py-2 text-sm font-semibold text-ink placeholder-ink/40 outline-none focus:bg-white"}
+              className={isFolia ? "w-full rounded-xl border border-[#daddcf] bg-[#fffdf7] px-3 py-2.5 text-sm font-semibold text-ink placeholder-ink/50 outline-none focus:border-[#719475] focus:ring-2 focus:ring-[#dce8d4]" : "w-full rounded-xl border border-[#d9caa8] bg-paper px-3 py-2 text-sm font-semibold text-ink placeholder-ink/45 outline-none focus:border-cobalt focus:bg-white focus:ring-2 focus:ring-cobalt/15"}
             />
             {isFolia && <p className="mt-2 text-xs font-semibold text-[#627567]">{filtered.length} {filtered.length === 1 ? "materia" : "materias"}</p>}
           </div>
@@ -119,21 +120,21 @@ export default function MateriasPage() {
                         aria-pressed={active}
                         onClick={() => handleSelect(course.code)}
                         className={[
-                          isFolia ? "flex w-full items-center gap-2 rounded-[10px] border px-2.5 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cobalt" : "flex w-full items-center gap-2 rounded-xl border-2 px-2.5 py-2 text-left transition",
+                          isFolia ? "flex w-full items-center gap-2 rounded-[10px] border px-2.5 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-cobalt" : "flex w-full items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition",
                           isFolia ? (active ? "border-[#9eb698] bg-[#e4eddb] text-[#194d31]" : "border-transparent hover:bg-[#f0f2e8]") : active
-                            ? "border-ink bg-cobalt text-cream shadow-hard-sm"
-                            : "border-transparent hover:border-ink/30",
+                            ? "border-cobalt bg-cobalt text-cream shadow-hard-sm"
+                            : "border-transparent hover:bg-paper-deep",
                         ].join(" ")}
                       >
                         <span
-                          className={isFolia ? "h-2.5 w-2.5 shrink-0 rounded-full" : "h-2.5 w-2.5 shrink-0 rounded-full border border-ink"}
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ background: area.bg }}
                         />
                         <span className={isFolia ? "min-w-0 flex-1 break-words text-sm font-semibold leading-snug" : "min-w-0 flex-1 truncate text-sm font-semibold"}>
                           {course.name}
                         </span>
                         <span
-                          className={isFolia ? "max-w-[5.5rem] shrink-0 rounded-full px-1.5 py-1 text-center text-[10px] font-bold leading-snug" : "shrink-0 rounded-full border border-ink px-1.5 py-0.5 text-[9px] font-bold"}
+                          className={isFolia ? "max-w-[5.5rem] shrink-0 rounded-full px-1.5 py-1 text-center text-[10px] font-bold leading-snug" : "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"}
                           style={{
                             background: isFolia ? `var(--folia-${visual}-surface)` : active ? "var(--color-cream)" : state.bg,
                             color: isFolia ? "var(--color-ink)" : active ? "var(--color-ink)" : state.text,
@@ -320,25 +321,22 @@ function CourseDetail({
         </section>
       ) : (
       <div
-        className="rounded-3xl border-[2.5px] border-ink p-5 shadow-hard"
+        className="rounded-2xl border border-ink/15 p-5 shadow-hard"
         style={{ background: area.bg, color: area.text }}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="font-display text-lg font-bold">{course.name}</p>
-            <p className="text-xs font-bold opacity-80">
-              {course.code} · {course.credits} créditos · Semestre {course.level} ·{" "}
-              {area.label}
+          <div className="min-w-0">
+            <p className="text-xs font-bold opacity-85">{area.label}</p>
+            <h2 className="mt-1 font-display text-xl font-extrabold">{course.name}</h2>
+            <p className="mt-1 text-xs font-bold opacity-85">
+              {course.code} · {course.credits} créditos · Semestre {course.level}
             </p>
           </div>
           <span
-            className="rounded-full border-2 px-3 py-1 text-xs font-bold"
-            style={{
-              background: state.bg,
-              color: state.text,
-              borderColor: "var(--color-ink)",
-            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold shadow-hard-sm"
+            style={{ background: state.bg, color: state.text }}
           >
+            {visual === "completed" && <span aria-hidden="true">✓</span>}
             {state.label}
           </span>
         </div>
@@ -371,7 +369,7 @@ function CourseDetail({
           label="Llevas acumulado"
           value={isFolia ? summary.accumulated.toFixed(2) : `${summary.accumulated.toFixed(2)} / ${MAX_SCORE.toFixed(1)}`}
           suffix={isFolia ? `/ ${MAX_SCORE.toFixed(1)}` : undefined}
-          progress={isFolia ? summary.weightEntered : undefined}
+          progress={summary.weightEntered}
           sub={`${formatPercent(summary.weightEntered)}% de la materia evaluado`}
         />
         {summary.isFinal ? (
@@ -481,12 +479,12 @@ function CourseDetail({
                   <div className="col-span-2 flex flex-wrap justify-end gap-2 xl:col-span-1">
                     <button type="button" disabled={notesBusy} aria-label={`Editar nota ${grade.description}`}
                       onClick={() => {setError(null); setEditingGrade(grade)}}
-                      className={isFolia ? "rounded-lg bg-[#e4eddb] px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-[#d8e6cf] disabled:opacity-40" : "rounded-lg border border-ink/25 px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-blue-50 disabled:opacity-40"}>
+                      className={isFolia ? "rounded-lg bg-[#e4eddb] px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-[#d8e6cf] disabled:opacity-40" : "rounded-lg border border-cobalt/30 bg-cream px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-cobalt hover:text-cream disabled:opacity-40"}>
                       Editar
                     </button>
                     <button type="button" disabled={notesBusy} aria-label={`Eliminar nota ${grade.description}`}
                       onClick={() => {setError(null); setPendingDelete(grade)}}
-                      className={isFolia ? "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#a34530] hover:bg-[#f8e1d7] disabled:opacity-40" : "flex items-center gap-1 rounded-lg border border-ink/25 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50 disabled:opacity-40"}>
+                      className={isFolia ? "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-[#a34530] hover:bg-[#f8e1d7] disabled:opacity-40" : "flex items-center gap-1 rounded-lg border border-tomato/35 bg-cream px-2.5 py-1.5 text-xs font-bold text-tomato hover:bg-tomato hover:text-cream disabled:opacity-40"}>
                       <IconTrash className="h-3.5 w-3.5" /> Eliminar
                     </button>
                   </div>
@@ -600,12 +598,30 @@ function SummaryTile({
     );
   }
   return (
-    <div className="rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard">
-      <p className="text-xs font-bold uppercase tracking-wide text-ink/50">{label}</p>
-      <p className="mt-1 font-display text-2xl font-bold" style={{ color }}>
+    <div className="rounded-2xl border border-[#d9caa8] bg-cream p-5 shadow-hard">
+      <p className="text-xs font-bold uppercase tracking-wide text-ink/55">{label}</p>
+      <p className="mt-1.5 font-display text-3xl font-extrabold tabular-nums" style={{ color }}>
         {value}
       </p>
-      <p className="mt-1 text-xs font-semibold text-ink/60">{sub}</p>
+      {progress !== undefined && (
+        <div
+          role="progressbar"
+          aria-label="Porcentaje evaluado de la materia"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(Math.min(100, Math.max(0, progress)))}
+          className="mt-3 h-2 overflow-hidden rounded-full bg-paper-deep"
+        >
+          <div
+            className="h-full rounded-full bg-cobalt"
+            style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+          />
+        </div>
+      )}
+      <p className="mt-2 text-xs font-semibold text-ink/65">
+        {tone === "good" && <span aria-hidden="true" className="mr-1 text-grass">✓</span>}
+        {sub}
+      </p>
     </div>
   );
 }

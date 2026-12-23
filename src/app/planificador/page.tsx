@@ -5,7 +5,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import Dropdown from "@/components/Dropdown";
 import PlannerGrid from "@/components/PlannerGrid";
 import SchedulePicker from "@/components/SchedulePicker";
-import { IconPlus, IconTrash } from "@/components/doodles";
+import { IconBook, IconPlus, IconTrash } from "@/components/doodles";
 import { useApp } from "@/lib/AppContext";
 import {
   buildScheduleBlocks,
@@ -42,8 +42,10 @@ const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: "earliest-end", label: "Salir más temprano" },
 ];
 
-const panel = "min-w-0 rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard sm:p-5";
-const btn = "rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold transition hover:shadow-hard-sm disabled:opacity-45";
+const classicPanel = "min-w-0 rounded-2xl border border-[#d9caa8] bg-cream p-4 shadow-hard sm:p-5";
+const foliaPanel = "min-w-0 rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-4 sm:p-5";
+const classicButton = "rounded-xl border border-[#d9caa8] bg-cream px-3 py-2 text-sm font-bold transition hover:bg-paper-deep disabled:opacity-45";
+const foliaButton = "rounded-xl border border-[#c8d4c2] px-3 py-2 text-sm font-bold transition-colors hover:brightness-95 disabled:opacity-45";
 
 function makeId(prefix: string) {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -66,7 +68,10 @@ function plural(count: number, singular: string, pluralWord: string) {
 }
 
 export default function PlanificadorPage() {
-  const { user, courses, statuses, lockedCodes, courseByCode } = useApp();
+  const { user, courses, statuses, lockedCodes, courseByCode, designVersion } = useApp();
+  const isFolia = designVersion === "folia";
+  const panel = isFolia ? foliaPanel : classicPanel;
+  const btn = isFolia ? foliaButton : classicButton;
 
   const [data, setData] = useState<PlannerData>(EMPTY_PLANNER);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
@@ -414,19 +419,33 @@ export default function PlanificadorPage() {
   const modalCourse = groupModal ? courseByCode.get(groupModal.courseCode) : null;
 
   return (
-    <div className="mx-auto w-full max-w-[1700px] space-y-4 px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
+    <div className={`mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 ${isFolia ? "space-y-5" : "space-y-4"}`}>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-ink">Planificador</h1>
-          <p className="text-xs font-semibold text-ink/60 sm:text-sm">
+          <p className={isFolia ? "mt-1 text-sm font-semibold text-[#627567]" : "text-xs font-semibold text-ink/60 sm:text-sm"}>
             Simula grupos y compara posibles horarios para el siguiente semestre.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold shadow-hard-sm">
-            {plural(enabledCourses.length, "materia activa", "materias activas")} ·{" "}
-            {plural(enabledCredits, "crédito", "créditos")}
-          </span>
+          {isFolia ? (
+            <div className="flex items-center gap-4 rounded-2xl bg-[#194d31] px-4 py-2.5 text-[#faf4e5]">
+              <div>
+                <p className="text-xl font-extrabold leading-none tabular-nums">{enabledCourses.length}</p>
+                <p className="mt-1 text-[11px] font-semibold text-[#d1dfc9]">{enabledCourses.length === 1 ? "Materia activa" : "Materias activas"}</p>
+              </div>
+              <div className="self-stretch border-l border-[#52765c]" />
+              <div>
+                <p className="text-xl font-extrabold leading-none tabular-nums">{enabledCredits}</p>
+                <p className="mt-1 text-[11px] font-semibold text-[#d1dfc9]">{enabledCredits === 1 ? "Crédito" : "Créditos"}</p>
+              </div>
+            </div>
+          ) : (
+            <span className="rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold shadow-hard-sm">
+              {plural(enabledCourses.length, "materia activa", "materias activas")} ·{" "}
+              {plural(enabledCredits, "crédito", "créditos")}
+            </span>
+          )}
           {saveState === "saving" && (
             <span className="rounded-full bg-paper-deep px-3 py-1.5 text-xs font-bold text-ink/70">
               Guardando…
@@ -463,7 +482,7 @@ export default function PlanificadorPage() {
 
       <nav
         aria-label="Secciones del planificador"
-        className="flex flex-wrap gap-2"
+        className={isFolia ? "flex w-fit max-w-full flex-wrap gap-1.5 rounded-2xl border border-[#deded0] bg-[#f1efe5] p-1.5" : "flex flex-wrap gap-2"}
       >
         {(
           [
@@ -480,8 +499,8 @@ export default function PlanificadorPage() {
               aria-pressed={active}
               onClick={() => setTab(item.id)}
               className={[
-                "inline-flex items-center gap-2 rounded-xl border-2 border-ink px-3.5 py-2 text-sm font-bold transition",
-                active
+                isFolia ? "inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold transition-colors" : "inline-flex items-center gap-2 rounded-xl border-2 border-ink px-3.5 py-2 text-sm font-bold transition",
+                isFolia ? (active ? "bg-cobalt text-cream" : "text-[#526b57] hover:bg-[#e4eddb]") : active
                   ? "bg-cobalt text-cream shadow-hard-sm"
                   : "bg-cream text-ink hover:bg-paper-deep",
               ].join(" ")}
@@ -490,7 +509,7 @@ export default function PlanificadorPage() {
               <span
                 className={[
                   "rounded-full px-2 py-0.5 text-[11px] font-extrabold tabular-nums",
-                  active ? "bg-cream text-ink" : "bg-paper-deep text-ink/75",
+                  isFolia ? (active ? "bg-[#e4ecd7] text-[#194d31]" : "bg-[#e3e6d5] text-[#526b57]") : active ? "bg-cream text-ink" : "bg-paper-deep text-ink/75",
                 ].join(" ")}
               >
                 {item.badge}
@@ -512,15 +531,19 @@ export default function PlanificadorPage() {
         </div>
       ) : tab === "courses" ? (
         <div className="space-y-4">
-          <section className={panel} aria-labelledby="add-course-title">
-            <h2 id="add-course-title" className="font-display text-base font-bold">
-              Agregar materia al plan
-            </h2>
-            <p className="mt-1 text-xs font-semibold text-ink/60">
-              Las materias disponibles según tus prerrequisitos aparecen primero. Luego agrega los
-              grupos y horarios que ofrece la universidad.
-            </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+          <section className={isFolia ? `${panel} grid items-center gap-4 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]` : panel} aria-labelledby="add-course-title">
+            <div className={isFolia ? "flex items-start gap-3" : ""}>
+              {isFolia && <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e4eddb] text-cobalt"><IconBook className="size-5" /></span>}
+              <div>
+                <h2 id="add-course-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>
+                  Agregar materia al plan
+                </h2>
+                <p className="mt-1 text-xs font-semibold text-ink/60">
+                  {isFolia ? "Selecciona una materia disponible y registra los horarios de sus grupos." : "Las materias disponibles según tus prerrequisitos aparecen primero. Luego agrega los grupos y horarios que ofrece la universidad."}
+                </p>
+              </div>
+            </div>
+            <div className={isFolia ? "flex flex-col gap-2 sm:flex-row sm:items-end" : "mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"}>
               <div className="min-w-0 flex-1">
                 <Dropdown
                   label="Materia"
@@ -540,7 +563,7 @@ export default function PlanificadorPage() {
                 type="button"
                 disabled={!courseToAdd}
                 onClick={handleAddCourse}
-                className={btn + " inline-flex items-center justify-center gap-1.5 bg-grass text-cream shadow-hard-sm"}
+                className={btn + ` inline-flex items-center justify-center gap-1.5 ${isFolia ? "bg-cobalt text-cream" : "bg-grass text-cream shadow-hard-sm"}`}
               >
                 <IconPlus className="h-4 w-4" />
                 Agregar materia
@@ -549,7 +572,7 @@ export default function PlanificadorPage() {
           </section>
 
           {data.courses.length === 0 ? (
-            <section className="rounded-3xl border-[2.5px] border-dashed border-ink/30 bg-cream/60 p-8 text-center">
+            <section className={isFolia ? `${panel} p-8 text-center` : "rounded-3xl border-[2.5px] border-dashed border-ink/30 bg-cream/60 p-8 text-center"}>
               <p className="font-display text-base font-bold text-ink">
                 Aún no has agregado materias para el próximo semestre
               </p>
@@ -560,7 +583,7 @@ export default function PlanificadorPage() {
             </section>
           ) : (
             <>
-              <div className="grid gap-4 xl:grid-cols-2">
+              <div className={isFolia ? "grid items-start gap-4 xl:grid-cols-2" : "grid gap-4 xl:grid-cols-2"}>
                 {data.courses.map((item) => {
                   const course = courseByCode.get(item.courseCode);
                   const visual = course
@@ -576,18 +599,19 @@ export default function PlanificadorPage() {
                     <section
                       key={item.courseCode}
                       className={[
-                        panel,
+                        isFolia ? "min-w-0 self-start overflow-hidden rounded-[22px] border border-[#deded0] bg-[#fdf9f2]" : panel,
                         !item.enabled ? "opacity-70" : "",
                       ].join(" ")}
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
+                      <div className={isFolia ? "border-b border-[#e0e3d6] bg-[#f0f3e8] p-4 sm:p-5" : ""}>
+                      <div className={isFolia ? "flex flex-wrap items-start justify-between gap-3" : "flex flex-wrap items-start justify-between gap-2"}>
+                        <div className={isFolia ? "min-w-0 flex-[1_1_13rem]" : "min-w-0 flex-1"}>
                           <div className="flex items-center gap-2">
                             <span
-                              className="size-3 shrink-0 rounded-full border border-ink"
+                              className={isFolia ? "size-3 shrink-0 rounded-full" : "size-3 shrink-0 rounded-full border border-ink"}
                               style={{ backgroundColor: area?.bg ?? "var(--color-cobalt)" }}
                             />
-                            <h3 className="min-w-0 break-words font-display text-base font-bold">
+                            <h3 className={isFolia ? "min-w-0 break-words font-display text-lg font-extrabold leading-snug" : "min-w-0 break-words font-display text-base font-bold"}>
                               {course?.name ?? item.courseCode}
                             </h3>
                           </div>
@@ -601,14 +625,16 @@ export default function PlanificadorPage() {
 
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className="rounded-full border border-ink px-2 py-0.5 text-[10px] font-bold"
-                            style={{ backgroundColor: statusMeta.bg, color: statusMeta.text }}
+                            className={isFolia ? "inline-flex items-center gap-1.5 rounded-full border border-[#d7dfd0] px-2.5 py-1 text-[10px] font-bold" : "rounded-full border border-ink px-2 py-0.5 text-[10px] font-bold"}
+                            style={{ backgroundColor: isFolia ? `var(--folia-${visual}-surface)` : statusMeta.bg, color: isFolia ? "var(--color-ink)" : statusMeta.text }}
                           >
+                            {isFolia && <span className="size-1.5 rounded-full" style={{ background: statusMeta.bg }} />}
                             {statusMeta.label}
                           </span>
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-ink/25 bg-white px-2.5 py-1 text-xs font-bold">
+                          <label className={isFolia ? "inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#cedbc8] bg-[#fffdf7] px-2.5 py-1 text-xs font-bold" : "inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-ink/25 bg-white px-2.5 py-1 text-xs font-bold"}>
                             <input
                               type="checkbox"
+                              className={isFolia ? "accent-cobalt" : undefined}
                               checked={item.enabled}
                               onChange={() => handleToggleCourse(item.courseCode)}
                             />
@@ -621,36 +647,47 @@ export default function PlanificadorPage() {
                               if (item.groups.length > 0) setConfirmRemoveCourse(item.courseCode);
                               else removeCourseConfirmed(item.courseCode);
                             }}
-                            className="rounded-xl border border-ink/25 p-1.5 text-red-700 hover:bg-red-50"
+                            className={isFolia ? "rounded-lg p-1.5 text-[#a34530] hover:bg-[#f8e1d7]" : "rounded-xl border border-ink/25 p-1.5 text-red-700 hover:bg-red-50"}
                           >
                             <IconTrash className="h-4 w-4" />
                           </button>
                         </div>
                       </div>
 
-                      <div className="mt-3 space-y-2">
+                      {isFolia && (
+                        <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#dce3d3] pt-3">
+                          <span className="text-xs font-semibold text-[#627567]">{plural(item.groups.length, "grupo registrado", "grupos registrados")}</span>
+                          <button type="button" onClick={() => openGroupModal(item.courseCode)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#dce8d3] px-3 py-2 text-xs font-bold text-cobalt transition-colors hover:bg-[#d0e0c8]">
+                            <IconPlus className="h-3.5 w-3.5" /> Agregar grupo
+                          </button>
+                        </div>
+                      )}
+                      </div>
+
+                      <div className={isFolia ? "space-y-2 p-4 sm:p-5" : "mt-3 space-y-2"}>
                         {item.groups.length === 0 ? (
-                          <p className="rounded-xl border border-dashed border-ink/25 bg-white/60 px-3 py-3 text-center text-xs font-semibold text-ink/55">
+                          <p className={isFolia ? "rounded-xl bg-[#eeeee4] p-4 text-center text-xs font-semibold text-[#627567]" : "rounded-xl border border-dashed border-ink/25 bg-white/60 px-3 py-3 text-center text-xs font-semibold text-ink/55"}>
                             Sin grupos todavía. Agrega al menos un grupo con su horario para generar
                             combinaciones.
                           </p>
                         ) : (
-                          <ul className="divide-y divide-ink/15 overflow-hidden rounded-2xl border-2 border-ink/15 bg-white/85">
+                          <ul className={isFolia ? "divide-y divide-[#e3e0d4] overflow-x-hidden rounded-xl border border-[#e0e3d6] bg-[#fffdf7] xl:max-h-[360px] xl:overflow-y-auto" : "divide-y divide-ink/15 overflow-hidden rounded-2xl border-2 border-ink/15 bg-white/85"}>
                             {item.groups.map((group) => (
                               <li
                                 key={group.id}
-                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+                                className={isFolia ? "flex flex-wrap items-center justify-between gap-3 px-3 py-3" : "flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"}
                               >
                                 <div className="min-w-0 flex-1">
-                                  <p className="text-sm font-bold text-ink">
+                                  <p className={isFolia ? "break-words text-sm font-extrabold text-ink" : "text-sm font-bold text-ink"}>
                                     {group.label}
-                                    {group.note && (
+                                    {!isFolia && group.note && (
                                       <span className="ml-1.5 text-xs font-semibold text-ink/55">
                                         · {group.note}
                                       </span>
                                     )}
                                   </p>
-                                  <p className="mt-0.5 text-xs font-semibold text-cobalt">
+                                  {isFolia && group.note && <p className="mt-0.5 break-words text-xs font-semibold text-[#627567]">{group.note}</p>}
+                                  <p className={isFolia ? "mt-1 text-xs font-bold text-cobalt" : "mt-0.5 text-xs font-semibold text-cobalt"}>
                                     {formatGroupSlots(group.slots)}
                                   </p>
                                 </div>
@@ -658,7 +695,7 @@ export default function PlanificadorPage() {
                                   <button
                                     type="button"
                                     onClick={() => openGroupModal(item.courseCode, group)}
-                                    className="rounded-lg border border-ink/25 px-2.5 py-1 text-xs font-bold text-cobalt hover:bg-blue-50"
+                                    className={isFolia ? "rounded-lg bg-[#e4eddb] px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-[#d8e6cf]" : "rounded-lg border border-ink/25 px-2.5 py-1 text-xs font-bold text-cobalt hover:bg-blue-50"}
                                   >
                                     Editar
                                   </button>
@@ -666,7 +703,7 @@ export default function PlanificadorPage() {
                                     type="button"
                                     aria-label={`Eliminar ${group.label}`}
                                     onClick={() => deleteGroup(item.courseCode, group.id)}
-                                    className="rounded-lg border border-ink/25 p-1 text-red-700 hover:bg-red-50"
+                                    className={isFolia ? "rounded-lg p-1.5 text-[#a34530] hover:bg-[#f8e1d7]" : "rounded-lg border border-ink/25 p-1 text-red-700 hover:bg-red-50"}
                                   >
                                     <IconTrash className="h-3.5 w-3.5" />
                                   </button>
@@ -676,21 +713,21 @@ export default function PlanificadorPage() {
                           </ul>
                         )}
 
-                        <button
+                        {!isFolia && <button
                           type="button"
                           onClick={() => openGroupModal(item.courseCode)}
                           className="inline-flex items-center gap-1.5 rounded-xl border-2 border-ink bg-paper-deep px-3 py-1.5 text-xs font-bold shadow-hard-sm transition hover:-translate-y-0.5"
                         >
                           <IconPlus className="h-3.5 w-3.5" />
                           Agregar grupo
-                        </button>
+                        </button>}
                       </div>
                     </section>
                   );
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-[2.5px] border-ink bg-tangerine/35 p-4 shadow-hard">
+              <div className={isFolia ? "flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#d5e1ca] bg-[#e7efdd] p-4 sm:p-5" : "flex flex-wrap items-center justify-between gap-3 rounded-3xl border-[2.5px] border-ink bg-tangerine/35 p-4 shadow-hard"}>
                 <p className="text-sm font-bold text-ink">
                   {sortedSchedules.length > 0
                     ? `Encontramos ${generated.truncated ? "más de " : ""}${plural(sortedSchedules.length, "combinación", "combinaciones")} sin cruces.`
@@ -721,14 +758,14 @@ export default function PlanificadorPage() {
           <section className={panel} aria-labelledby="blocked-filter-title">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 id="blocked-filter-title" className="font-display text-sm font-bold">
+                <h2 id="blocked-filter-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-sm font-bold"}>
                   Filtro de franja bloqueada
                 </h2>
                 <p className="text-xs font-semibold text-ink/60">
                   Excluye grupos que tengan clase en horas en las que no puedes estudiar.
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className={isFolia ? "flex flex-wrap gap-1.5 rounded-2xl bg-[#eeeee4] p-1.5" : "flex flex-wrap gap-1.5"}>
                 <button
                   type="button"
                   aria-pressed={!blockedWindow.enabled}
@@ -738,6 +775,7 @@ export default function PlanificadorPage() {
                     setComboIndex(0);
                   }}
                   className={
+                    isFolia ? `rounded-xl px-3 py-2 text-xs font-bold transition-colors ${!blockedWindow.enabled ? "bg-cobalt text-cream" : "text-[#526b57] hover:bg-[#e4eddb]"}` :
                     "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
                     (!blockedWindow.enabled ? "bg-ink text-cream shadow-hard-sm" : "bg-white hover:bg-paper-deep")
                   }
@@ -762,13 +800,13 @@ export default function PlanificadorPage() {
                     setComboIndex(0);
                   }}
                   className={
-                    "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
+                    (isFolia ? "rounded-xl px-3 py-2 text-xs font-bold transition-colors " : "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition ") +
                     (blockedWindow.enabled &&
                     blockedWindow.startTime === "08:00" &&
                     blockedWindow.endTime === "17:00" &&
                     blockedWindow.days.join(",") === "0,1,2,3,4"
-                      ? "bg-cobalt text-cream shadow-hard-sm"
-                      : "bg-white hover:bg-paper-deep")
+                      ? (isFolia ? "bg-cobalt text-cream" : "bg-cobalt text-cream shadow-hard-sm")
+                      : isFolia ? "text-[#526b57] hover:bg-[#e4eddb]" : "bg-white hover:bg-paper-deep")
                   }
                 >
                   Sin 8:00–17:00 (L–V)
@@ -784,6 +822,7 @@ export default function PlanificadorPage() {
                     }
                   }}
                   className={
+                    isFolia ? `rounded-xl px-3 py-2 text-xs font-bold transition-colors ${showCustomBlock ? "bg-[#dce8d3] text-cobalt" : "text-[#526b57] hover:bg-[#e4eddb]"}` :
                     "rounded-xl border-2 border-ink px-2.5 py-1.5 text-xs font-bold transition " +
                     (showCustomBlock ? "bg-paper-deep shadow-hard-sm" : "bg-white hover:bg-paper-deep")
                   }
@@ -794,7 +833,7 @@ export default function PlanificadorPage() {
             </div>
 
             {showCustomBlock && (
-              <div className="mt-3 grid gap-3 rounded-2xl border-2 border-ink/15 bg-white/80 p-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className={isFolia ? "mt-4 grid gap-4 rounded-2xl border border-[#dce3d3] bg-[#f0f3e8] p-4 sm:grid-cols-[minmax(0,1fr)_auto]" : "mt-3 grid gap-3 rounded-2xl border-2 border-ink/15 bg-white/80 p-3 sm:grid-cols-[minmax(0,1fr)_auto]"}>
                 <div>
                   <p className="mb-1.5 text-xs font-bold text-ink/70">Días bloqueados</p>
                   <div className="grid grid-cols-7 gap-1">
@@ -817,8 +856,8 @@ export default function PlanificadorPage() {
                             setComboIndex(0);
                           }}
                           className={
-                            "rounded-lg border-2 border-ink py-1.5 text-xs font-bold " +
-                            (active ? "bg-tomato text-cream" : "bg-white text-ink")
+                            isFolia ? `rounded-lg border py-2 text-xs font-bold ${active ? "border-[#d7ab97] bg-[#f8e1d7] text-[#a34530]" : "border-[#d8dfd0] bg-[#fffdf7] text-ink"}` :
+                            "rounded-lg border-2 border-ink py-1.5 text-xs font-bold " + (active ? "bg-tomato text-cream" : "bg-white text-ink")
                           }
                         >
                           {label}
@@ -849,7 +888,7 @@ export default function PlanificadorPage() {
             )}
 
             {blockedWindow.enabled && blockedWindow.days.length > 0 && (
-              <p className="mt-2 text-xs font-bold text-cobalt">
+              <p className={isFolia ? "mt-3 rounded-xl bg-[#e8efdd] px-3 py-2 text-xs font-bold text-[#315c3f]" : "mt-2 text-xs font-bold text-cobalt"}>
                 Filtro activo: sin clases de {blockedWindow.startTime} a {blockedWindow.endTime} (
                 {blockedWindow.days.map((d) => DAY_LABELS[d]).join(", ")})
               </p>
@@ -857,7 +896,7 @@ export default function PlanificadorPage() {
           </section>
 
           {generated.missingGroupCodes.length > 0 && (
-            <div className="rounded-2xl border-2 border-ink bg-amber-100 px-4 py-3 text-xs font-bold text-amber-950">
+            <div className={isFolia ? "rounded-xl border border-[#e5d9b8] bg-[#fff0d4] px-4 py-3 text-xs font-bold text-[#815816]" : "rounded-2xl border-2 border-ink bg-amber-100 px-4 py-3 text-xs font-bold text-amber-950"}>
               Materias activas sin grupos (no entran aún en las combinaciones):{" "}
               {generated.missingGroupCodes
                 .map((code) => courseByCode.get(code)?.name ?? code)
@@ -981,7 +1020,8 @@ export default function PlanificadorPage() {
                     >
                       ‹
                     </button>
-                    <span className="min-w-20 text-center font-display text-sm font-bold tabular-nums">
+                    <span className={isFolia ? "min-w-24 text-center font-display text-lg font-extrabold tabular-nums" : "min-w-20 text-center font-display text-sm font-bold tabular-nums"}>
+                      {isFolia && <span className="block text-[10px] font-semibold text-[#627567]">Combinación</span>}
                       {safeComboIndex + 1} / {sortedSchedules.length}
                       {generated.truncated ? "+" : ""}
                     </span>
@@ -1014,18 +1054,18 @@ export default function PlanificadorPage() {
                     <button
                       type="button"
                       onClick={() => saveCombinationAsOption(activeCombo.selections)}
-                      className={btn + " bg-grass text-cream shadow-hard-sm"}
+                      className={btn + ` ${isFolia ? "bg-cobalt text-cream" : "bg-grass text-cream shadow-hard-sm"}`}
                     >
                       Guardar como opción
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
-                  <span className="rounded-full bg-green-100 px-2.5 py-1 text-green-800">
+                <div className={isFolia ? "mt-4 flex flex-wrap gap-2 border-t border-[#e3e0d4] pt-4 text-xs font-bold" : "mt-3 flex flex-wrap gap-2 text-xs font-bold"}>
+                  <span className={isFolia ? "rounded-xl bg-[#e4eddb] px-3 py-2 text-[#315c3f]" : "rounded-full bg-green-100 px-2.5 py-1 text-green-800"}>
                     Sin cruces
                   </span>
-                  <span className="rounded-full bg-paper-deep px-2.5 py-1">
+                  <span className={isFolia ? "rounded-xl bg-[#f1eee3] px-3 py-2" : "rounded-full bg-paper-deep px-2.5 py-1"}>
                     {plural(Object.keys(activeCombo.selections).length, "materia", "materias")} ·{" "}
                     {plural(
                       Object.keys(activeCombo.selections).reduce(
@@ -1036,15 +1076,15 @@ export default function PlanificadorPage() {
                       "créditos"
                     )}
                   </span>
-                  <span className="rounded-full bg-blue-100 px-2.5 py-1 text-cobalt">
+                  <span className={isFolia ? "rounded-xl bg-[#e2edf0] px-3 py-2 text-[#234d60]" : "rounded-full bg-blue-100 px-2.5 py-1 text-cobalt"}>
                     {plural(activeCombo.metrics.daysCount, "día en la U", "días en la U")}
                   </span>
-                  <span className="rounded-full bg-paper-deep px-2.5 py-1">
+                  <span className={isFolia ? "rounded-xl bg-[#f1eee3] px-3 py-2" : "rounded-full bg-paper-deep px-2.5 py-1"}>
                     {formatGaps(activeCombo.metrics.gapMinutes)}
                   </span>
                   {activeCombo.metrics.earliestStart !== null &&
                     activeCombo.metrics.latestEnd !== null && (
-                      <span className="rounded-full bg-paper-deep px-2.5 py-1 tabular-nums">
+                      <span className={isFolia ? "rounded-xl bg-[#f1eee3] px-3 py-2 tabular-nums" : "rounded-full bg-paper-deep px-2.5 py-1 tabular-nums"}>
                         {minutesToTime(activeCombo.metrics.earliestStart)} –{" "}
                         {minutesToTime(activeCombo.metrics.latestEnd)}
                       </span>
@@ -1055,11 +1095,12 @@ export default function PlanificadorPage() {
               <PlannerGrid
                 blocks={activeCombo.blocks}
                 courseByCode={courseByCode}
+                isFolia={isFolia}
                 onSelectCourse={() => setTab("courses")}
               />
 
               <section className={panel}>
-                <h2 className="font-display text-sm font-bold">Grupos de esta combinación</h2>
+                <h2 className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-sm font-bold"}>Grupos de esta combinación</h2>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                   {Object.entries(activeCombo.selections).map(([code, gid]) => {
                     const course = courseByCode.get(code);
@@ -1069,14 +1110,14 @@ export default function PlanificadorPage() {
                     return (
                       <div
                         key={code}
-                        className="flex items-start gap-2 rounded-2xl border-2 border-ink/15 bg-white/80 p-3"
+                        className={isFolia ? "flex items-start gap-2 rounded-xl border border-[#e0e3d6] bg-[#fffdf7] p-3.5" : "flex items-start gap-2 rounded-2xl border-2 border-ink/15 bg-white/80 p-3"}
                       >
                         <span
                           className="mt-1 size-2.5 shrink-0 rounded-full border border-ink"
                           style={{ backgroundColor: area?.bg ?? "var(--color-cobalt)" }}
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold">
+                          <p className={isFolia ? "break-words text-sm font-bold leading-snug" : "truncate text-xs font-bold"}>
                             {course?.name ?? code}
                           </p>
                           <p className="text-xs font-bold text-cobalt">
@@ -1097,7 +1138,7 @@ export default function PlanificadorPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={isFolia ? "flex flex-wrap items-center gap-2 rounded-2xl border border-[#deded0] bg-[#f1efe5] p-2" : "flex flex-wrap items-center gap-2"}>
             {data.options.map((opt) => {
               const res = buildScheduleBlocks(data.courses, opt.selections);
               const isSelected = activeOption?.id === opt.id;
@@ -1105,10 +1146,11 @@ export default function PlanificadorPage() {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setActiveOptionId(opt.id)}
                   className={[
-                    "inline-flex items-center gap-2 rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold transition",
-                    isSelected
+                    isFolia ? "inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold transition" : "inline-flex items-center gap-2 rounded-xl border-2 border-ink px-3 py-2 text-sm font-bold transition",
+                    isFolia ? (isSelected ? "border-[#8ba882] bg-[#e4eddb] text-cobalt" : "border-transparent bg-[#fffdf7] text-ink hover:bg-[#eef2e7]") : isSelected
                       ? "bg-ink text-cream shadow-hard-sm"
                       : "bg-cream text-ink hover:bg-paper-deep",
                   ].join(" ")}
@@ -1130,7 +1172,7 @@ export default function PlanificadorPage() {
             <button
               type="button"
               onClick={() => createManualOption(false)}
-              className={btn + " inline-flex items-center gap-1.5 bg-grass text-cream shadow-hard-sm"}
+              className={btn + ` inline-flex items-center gap-1.5 ${isFolia ? "bg-cobalt text-cream" : "bg-grass text-cream shadow-hard-sm"}`}
             >
               <IconPlus className="h-4 w-4" />
               Nueva opción
@@ -1138,7 +1180,7 @@ export default function PlanificadorPage() {
           </div>
 
           {!activeOption || !activeOptionResult ? (
-            <section className="rounded-3xl border-[2.5px] border-dashed border-ink/30 bg-cream/60 p-8 text-center">
+            <section className={isFolia ? `${panel} p-8 text-center` : "rounded-3xl border-[2.5px] border-dashed border-ink/30 bg-cream/60 p-8 text-center"}>
               <p className="font-display text-base font-bold">
                 Todavía no tienes opciones guardadas
               </p>
@@ -1179,14 +1221,14 @@ export default function PlanificadorPage() {
                     </form>
                   ) : (
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-display text-lg font-bold">{activeOption.name}</h2>
+                      <h2 className={isFolia ? "font-display text-xl font-extrabold" : "font-display text-lg font-bold"}>{activeOption.name}</h2>
                       <button
                         type="button"
                         onClick={() => {
                           setRenamingId(activeOption.id);
                           setRenameText(activeOption.name);
                         }}
-                        className="rounded-lg border border-ink/25 px-2.5 py-1 text-xs font-bold text-cobalt hover:bg-blue-50"
+                        className={isFolia ? "rounded-lg bg-[#e4eddb] px-2.5 py-1.5 text-xs font-bold text-cobalt hover:bg-[#d8e6cf]" : "rounded-lg border border-ink/25 px-2.5 py-1 text-xs font-bold text-cobalt hover:bg-blue-50"}
                       >
                         Renombrar
                       </button>
@@ -1211,24 +1253,24 @@ export default function PlanificadorPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
+                <div className={isFolia ? "mt-4 flex flex-wrap gap-2 border-t border-[#e3e0d4] pt-4 text-xs font-bold" : "mt-3 flex flex-wrap gap-2 text-xs font-bold"}>
                   {activeOptionResult.conflicts.length === 0 ? (
-                    <span className="rounded-full bg-green-100 px-2.5 py-1 text-green-800">
+                    <span className={isFolia ? "rounded-xl bg-[#e4eddb] px-3 py-2 text-[#315c3f]" : "rounded-full bg-green-100 px-2.5 py-1 text-green-800"}>
                       Sin cruces
                     </span>
                   ) : (
-                    <span className="rounded-full bg-red-100 px-2.5 py-1 text-red-800">
+                    <span className={isFolia ? "rounded-xl bg-[#f8e1d7] px-3 py-2 text-[#a34530]" : "rounded-full bg-red-100 px-2.5 py-1 text-red-800"}>
                       {plural(activeOptionResult.conflicts.length, "cruce detectado", "cruces detectados")}
                     </span>
                   )}
-                  <span className="rounded-full bg-paper-deep px-2.5 py-1">
+                  <span className={isFolia ? "rounded-xl bg-[#f1eee3] px-3 py-2" : "rounded-full bg-paper-deep px-2.5 py-1"}>
                     {plural(activeOptionCourseCount, "materia", "materias")} ·{" "}
                     {plural(activeOptionCredits, "crédito", "créditos")}
                   </span>
-                  <span className="rounded-full bg-blue-100 px-2.5 py-1 text-cobalt">
+                  <span className={isFolia ? "rounded-xl bg-[#e2edf0] px-3 py-2 text-[#234d60]" : "rounded-full bg-blue-100 px-2.5 py-1 text-cobalt"}>
                     {plural(activeOptionResult.metrics.daysCount, "día en la U", "días en la U")}
                   </span>
-                  <span className="rounded-full bg-paper-deep px-2.5 py-1">
+                  <span className={isFolia ? "rounded-xl bg-[#f1eee3] px-3 py-2" : "rounded-full bg-paper-deep px-2.5 py-1"}>
                     {formatGaps(activeOptionResult.metrics.gapMinutes)}
                   </span>
                 </div>
@@ -1236,7 +1278,7 @@ export default function PlanificadorPage() {
                 {activeOptionResult.conflicts.length > 0 && (
                   <div
                     role="alert"
-                    className="mt-3 rounded-2xl border-2 border-red-600 bg-red-50 px-3.5 py-3 text-xs font-bold text-red-900"
+                    className={isFolia ? "mt-3 rounded-xl border border-[#deab99] bg-[#f8e1d7] px-3.5 py-3 text-xs font-bold text-[#923d2a]" : "mt-3 rounded-2xl border-2 border-red-600 bg-red-50 px-3.5 py-3 text-xs font-bold text-red-900"}
                   >
                     <p className="mb-1 text-sm font-extrabold">Cruces en esta opción:</p>
                     <ul className="list-disc space-y-1 pl-5">
@@ -1253,9 +1295,9 @@ export default function PlanificadorPage() {
               </section>
 
               <div className="grid items-start gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
-                <section className={panel} aria-labelledby="manual-groups-title">
+                <section className={isFolia ? `${panel} xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:overflow-y-auto` : panel} aria-labelledby="manual-groups-title">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 id="manual-groups-title" className="font-display text-base font-bold">
+                    <h3 id="manual-groups-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>
                       Grupos de esta opción
                     </h3>
                     <button
@@ -1284,7 +1326,7 @@ export default function PlanificadorPage() {
                         return (
                           <div
                             key={item.courseCode}
-                            className="rounded-2xl border-2 border-ink/15 bg-white/80 p-3"
+                            className={isFolia ? "rounded-xl border border-[#e0e3d6] bg-[#fffdf7] p-3" : "rounded-2xl border-2 border-ink/15 bg-white/80 p-3"}
                           >
                             <div className="mb-2 flex items-start justify-between gap-2">
                               <div className="min-w-0">
@@ -1293,7 +1335,7 @@ export default function PlanificadorPage() {
                                     className="size-2 shrink-0 rounded-full border border-ink"
                                     style={{ backgroundColor: area?.bg ?? "var(--color-cobalt)" }}
                                   />
-                                  <span className="truncate">
+                                  <span className={isFolia ? "break-words leading-snug" : "truncate"}>
                                     {course?.name ?? item.courseCode}
                                   </span>
                                 </p>
@@ -1336,6 +1378,7 @@ export default function PlanificadorPage() {
                 <PlannerGrid
                   blocks={activeOptionResult.blocks}
                   courseByCode={courseByCode}
+                  isFolia={isFolia}
                 />
               </div>
             </>
@@ -1346,7 +1389,7 @@ export default function PlanificadorPage() {
       <dialog
         ref={dialogRef}
         onClose={() => setGroupModal(null)}
-        className="m-auto w-[min(92vw,480px)] rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard backdrop:bg-black/40"
+        className={isFolia ? "m-auto max-h-[90dvh] w-[min(92vw,500px)] overflow-y-auto rounded-[22px] border border-[#d8dfd0] bg-[#fdf9f2] p-5 shadow-hard-lg backdrop:bg-black/40" : "m-auto w-[min(92vw,480px)] rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard backdrop:bg-black/40"}
       >
         {groupModal && (
           <form onSubmit={saveGroupModal} className="grid gap-3 text-sm font-bold">
@@ -1406,8 +1449,8 @@ export default function PlanificadorPage() {
                         setGroupModal({ ...groupModal, slots: nextSlots });
                       }}
                       className={
-                        "rounded-lg border-2 border-ink py-2 text-xs font-bold " +
-                        (active ? "bg-cobalt text-cream" : "bg-white text-ink")
+                        isFolia ? `rounded-lg border py-2 text-xs font-bold ${active ? "border-[#719475] bg-[#e4eddb] text-cobalt" : "border-[#d8dfd0] bg-[#fffdf7] text-ink"}` :
+                        "rounded-lg border-2 border-ink py-2 text-xs font-bold " + (active ? "bg-cobalt text-cream" : "bg-white text-ink")
                       }
                     >
                       {dayLabel}
@@ -1476,7 +1519,7 @@ export default function PlanificadorPage() {
               >
                 Cancelar
               </button>
-              <button type="submit" className={btn + " bg-grass text-cream shadow-hard-sm"}>
+              <button type="submit" className={btn + ` ${isFolia ? "bg-cobalt text-cream" : "bg-grass text-cream shadow-hard-sm"}`}>
                 Guardar grupo
               </button>
             </div>

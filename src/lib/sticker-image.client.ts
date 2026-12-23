@@ -84,3 +84,38 @@ export async function prepareStickerImage(file: File): Promise<string> {
   }
   return result;
 }
+
+export async function prepareAvatarImage(file: File): Promise<string> {
+  if (!ALLOWED_TYPES.has(file.type)) {
+    throw new Error("Formato no soportado. Usa PNG, WebP, JPG o GIF.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("La foto es demasiado grande (máximo 10 MB).");
+  }
+
+  const rawDataUrl = await readAsDataUrl(file);
+  const img = await loadImage(rawDataUrl);
+
+  const side = Math.min(img.naturalWidth, img.naturalHeight);
+  const sx = Math.floor((img.naturalWidth - side) / 2);
+  const sy = Math.floor((img.naturalHeight - side) / 2);
+  const outSize = Math.min(256, side);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = outSize;
+  canvas.height = outSize;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("No se pudo procesar la foto.");
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, outSize, outSize);
+
+  let result = canvas.toDataURL("image/webp", 0.88);
+  if (!result.startsWith("data:image/webp;base64,")) {
+    result = canvas.toDataURL("image/jpeg", 0.88);
+  }
+  if (estimateBase64Bytes(result) > MAX_FINAL_BYTES) {
+    throw new Error("La foto optimizada sigue superando el límite permitido.");
+  }
+  return result;
+}

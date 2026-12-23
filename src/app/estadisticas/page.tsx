@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useApp } from "@/lib/AppContext";
 import { IconBoard, IconBook, IconCalendar, IconChart } from "@/components/doodles";
 import {
@@ -9,16 +10,18 @@ import {
   AREA_ORDER,
   CAREERS,
   getVisualStatus,
+  isDynamicStickerSrc,
   MAX_SCORE,
   PASSING_SCORE,
   STATUS_INFO,
   summarizeGrades,
   type Course,
   type GradeSummary,
+  type StickerOption,
   type VisualStatus,
 } from "@/lib/types";
 
-const panel = "min-w-0 rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard sm:p-5";
+const panel = "min-w-0 rounded-2xl border border-[#d9caa8] bg-cream p-4 shadow-hard sm:p-5";
 const foliaPanel = "min-w-0 rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-4 sm:p-6";
 const states = [
   { id: "completed", label: "Aprobadas" },
@@ -53,7 +56,7 @@ function ProgressBar({ value, color, label }: { value: number; color: string; la
   );
 }
 
-function StatCard({ icon, color, title, value, suffix, detail, progress, isFolia = false }: {
+function StatCard({ icon, color, title, value, suffix, detail, progress, isFolia = false, featured = false }: {
   icon: React.ReactNode;
   color: string;
   title: string;
@@ -62,6 +65,7 @@ function StatCard({ icon, color, title, value, suffix, detail, progress, isFolia
   detail: string;
   progress?: number;
   isFolia?: boolean;
+  featured?: boolean;
 }) {
   if (isFolia) {
     return (
@@ -75,17 +79,37 @@ function StatCard({ icon, color, title, value, suffix, detail, progress, isFolia
       </section>
     );
   }
+  if (featured) {
+    return (
+      <section className="flex min-w-0 flex-col justify-between rounded-2xl bg-cobalt p-4 text-white shadow-[0_6px_18px_rgb(37_99_235/22%)] sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xs font-bold text-white/80">{title}</h2>
+            <p className="mt-1.5 font-display text-3xl font-extrabold leading-none tabular-nums">
+              {value}{suffix && <span className="ml-1 text-sm font-semibold text-white/75">{suffix}</span>}
+            </p>
+          </div>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/18">{icon}</span>
+        </div>
+        {progress !== undefined && (
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/25">
+            <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${percent(progress)}%` }} />
+          </div>
+        )}
+        <p className="mt-2 text-xs font-semibold text-white/85">{detail}</p>
+      </section>
+    );
+  }
   return (
-    <section className="min-w-0 rounded-2xl border-[2.5px] border-ink bg-cream p-4 shadow-hard">
-      <div className="flex items-center gap-2">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border-2 border-ink" style={{ background: color }}>{icon}</span>
-        <h2 className="text-xs font-bold text-ink/65">{title}</h2>
+    <section className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[#d9caa8] bg-cream p-4 shadow-hard sm:p-5">
+      <div className="min-w-0">
+        <h2 className="text-xs font-bold text-ink/60">{title}</h2>
+        <p className="mt-1.5 font-display text-3xl font-extrabold leading-none tabular-nums text-ink">
+          {value}{suffix && <span className="ml-1 text-sm font-semibold text-ink/50">{suffix}</span>}
+        </p>
+        <p className="mt-2 text-xs font-semibold text-ink/60">{detail}</p>
       </div>
-      <p className="mt-3 font-display text-3xl font-bold leading-none tabular-nums">
-        {value}{suffix && <span className="ml-1 text-sm font-semibold text-ink/50">{suffix}</span>}
-      </p>
-      {progress !== undefined && <div className="mt-3"><ProgressBar value={progress} color="var(--color-grass)" label="Créditos aprobados" /></div>}
-      <p className="mt-2 text-xs font-semibold text-ink/70">{detail}</p>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ background: color }}>{icon}</span>
     </section>
   );
 }
@@ -218,9 +242,11 @@ function AverageCard({ label, value, subtitle, color, isFolia = false }: {
   isFolia?: boolean;
 }) {
   return (
-    <div className={isFolia ? "min-w-0 rounded-2xl border border-[#e0e3d6] bg-[#f0f3e8] p-4" : "min-w-0 rounded-2xl border-2 border-ink/20 bg-white px-3 py-3.5 sm:px-4"}>
+    <div className={isFolia
+      ? "min-w-0 rounded-2xl border border-[#e0e3d6] bg-[#f0f3e8] p-4"
+      : "min-w-0 rounded-2xl border border-[#d9caa8] bg-paper-deep/65 px-4 py-3.5"}>
       <h3 className={isFolia ? "text-sm font-bold" : "text-xs font-bold"} style={{ color }}>{label}</h3>
-      <p className={isFolia ? "mt-3 font-display text-4xl font-extrabold leading-none tabular-nums" : "mt-2 font-display text-3xl font-bold leading-none tabular-nums"}>
+      <p className={isFolia ? "mt-3 font-display text-4xl font-extrabold leading-none tabular-nums" : "mt-2 font-display text-3xl font-extrabold leading-none tabular-nums"}>
         {gradeText(value, 1)}{value !== null && <span className="ml-1 text-xs font-semibold text-ink/50">/ 5,0</span>}
       </p>
       {isFolia && value !== null && <div className="mt-3"><ProgressBar value={value / MAX_SCORE * 100} color={color} label={`Promedio ${label.toLowerCase()} sobre ${MAX_SCORE}`} /></div>}
@@ -229,7 +255,12 @@ function AverageCard({ label, value, subtitle, color, isFolia = false }: {
   );
 }
 
-function CoursePerformance({ rows, gradesStatus, isFolia = false }: { rows: CourseStat[]; gradesStatus: "loading" | "ready" | "error"; isFolia?: boolean }) {
+function CoursePerformance({ rows, gradesStatus, sticker, isFolia = false }: {
+  rows: CourseStat[];
+  gradesStatus: "loading" | "ready" | "error";
+  sticker?: StickerOption;
+  isFolia?: boolean;
+}) {
   const ready = gradesStatus === "ready";
   const credits = rows.reduce((sum, row) => sum + row.course.credits, 0);
   const withGrades = rows.filter(row => row.summary.currentAverage !== null).length;
@@ -253,8 +284,15 @@ function CoursePerformance({ rows, gradesStatus, isFolia = false }: { rows: Cour
             <Link href="/" className="whitespace-nowrap rounded-xl bg-cobalt px-3 py-2 text-xs font-bold text-cream hover:opacity-90">Ir al Pensum <span aria-hidden="true">→</span></Link>
           </div>
         ) : (
-          <div className="mt-4 rounded-xl border-2 border-dashed border-ink/20 p-4 text-center text-sm font-semibold text-ink/60">
-            Marca las materias que estás cursando en el Pensum para ver su desempeño.
+          <div className="mt-4 flex items-center gap-3 rounded-xl border border-[#d9caa8] bg-paper-deep/60 p-3.5">
+            {sticker && (
+              <div className="relative size-11 shrink-0">
+                <Image src={sticker.src} alt="" fill sizes="44px" unoptimized={isDynamicStickerSrc(sticker.src)} className="object-contain" />
+              </div>
+            )}
+            <p className="text-xs font-semibold leading-relaxed text-ink/70">
+              Marca las materias que estás cursando en el Pensum para ver su desempeño.
+            </p>
           </div>
         )
       ) : (
@@ -325,7 +363,7 @@ function CoursePerformance({ rows, gradesStatus, isFolia = false }: { rows: Cour
 
 export default function EstadisticasPage() {
   const {
-    user, designVersion, courses, statuses, lockedCodes, grades, evaluationSettings,
+    user, designVersion, progressSticker, courses, statuses, lockedCodes, grades, evaluationSettings,
     gradesStatus, totalCredits, completedCredits, pct,
   } = useApp();
   const isFolia = designVersion === "folia";
@@ -390,7 +428,7 @@ export default function EstadisticasPage() {
       <StatCard isFolia={isFolia} icon={<IconChart className="size-4 text-cream"/>} color="var(--color-bubblegum)"
         title="Semestre actual" value={user.currentSemester ? `${user.currentSemester}°` : "—"}
         detail={user.currentSemester ? `${plural(counts.current, "materia", "materias")} en curso` : "Defínelo en Ajustes"} />
-      <StatCard isFolia={isFolia} icon={<IconBook className="size-4 text-cream"/>} color="var(--color-cobalt)"
+      <StatCard isFolia={isFolia} icon={<IconBook className="size-4 text-cream"/>} color={isFolia ? "var(--color-cobalt)" : "var(--color-grass)"}
         title="Materias totales" value={String(courses.length)} detail={plural(counts.completed, "aprobada", "aprobadas")} />
       <StatCard isFolia={isFolia} icon={<IconCalendar className="size-4 text-ink"/>} color="var(--color-tangerine)"
         title="Materias restantes" value={String(courses.length - counts.completed)}
@@ -427,7 +465,7 @@ export default function EstadisticasPage() {
     <section className={isFolia ? foliaPanel : panel} aria-labelledby="areas-title">
       <h2 id="areas-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>Créditos por área</h2>
       <p className="mt-1 text-xs font-semibold text-ink/60">Créditos aprobados frente al total de cada área.</p>
-      <div className={isFolia ? "mt-4 grid gap-4" : "mt-4 grid gap-x-4 gap-y-3 min-[560px]:grid-cols-2"}>
+      <div className={isFolia ? "mt-4 grid gap-4" : "mt-4 grid gap-3"}>
         {areas.map(({area, total, approved}) => (
           <div key={area} className="min-w-0">
             <div className={`flex items-baseline justify-between gap-2 ${isFolia ? "mb-1.5" : "mb-1"}`}>
@@ -447,7 +485,7 @@ export default function EstadisticasPage() {
 
   const overview = <ProgressOverview pct={pct} completedCredits={completedCredits} totalCredits={totalCredits} counts={counts} isFolia={isFolia} />;
   const semesterProgress = <SemesterProgress semesters={semesters} currentSemester={user.currentSemester} isFolia={isFolia} />;
-  const coursePerformance = <CoursePerformance rows={currentRows} gradesStatus={gradesStatus} isFolia={isFolia} />;
+  const coursePerformance = <CoursePerformance rows={currentRows} gradesStatus={gradesStatus} sticker={progressSticker} isFolia={isFolia} />;
 
   return (
     <div className={`mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 ${isFolia ? "space-y-5" : "space-y-4"}`}>
@@ -476,7 +514,7 @@ export default function EstadisticasPage() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-            <StatCard icon={<IconBoard className="size-4 text-cream"/>} color="var(--color-grass)"
+            <StatCard featured icon={<IconBoard className="size-4 text-white"/>} color="var(--color-cobalt)"
               title="Créditos aprobados" value={String(completedCredits)} suffix={`/ ${totalCredits}`}
               detail={`${pct}% del pensum`} progress={pct} />
             {summaryCards}

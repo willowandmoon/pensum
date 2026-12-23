@@ -267,6 +267,10 @@ async function main() {
   // Pack de stickers activo del usuario (ver STICKER_PACKS en lib/types.ts).
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS sticker_pack TEXT NOT NULL DEFAULT 'perrito'`;
 
+  // Foto de perfil opcional del usuario (data URL validada).
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_data TEXT`;
+  await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMPTZ`;
+
   // Semestre actual (el usuario lo indica manualmente en Ajustes).
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS current_semester INT`;
 
