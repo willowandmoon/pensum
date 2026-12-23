@@ -7,7 +7,8 @@ import { AREA_INFO, AREA_ORDER, CAREERS, STATUS_INFO, VisualStatus } from "@/lib
 const STATUS_ORDER: VisualStatus[] = ["completed", "current", "available", "blocked"];
 
 export default function Page() {
-  const { user, courses } = useApp();
+  const { user, courses, designVersion } = useApp();
+  const isFolia = designVersion === "folia";
   const planLabel = CAREERS.find((c) => c.value === user.career)?.planLabel ?? "";
   const areasInUse = AREA_ORDER.filter((area) => courses.some((c) => c.area === area));
 
@@ -17,7 +18,7 @@ export default function Page() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-xl font-bold text-ink">Pensum</h1>
-            <p className="text-xs font-semibold text-ink/60">{planLabel}</p>
+            <p className="pensum-plan-label text-xs font-semibold text-ink/60">{planLabel}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {STATUS_ORDER.map((key, i) => {
@@ -25,11 +26,11 @@ export default function Page() {
               return (
                 <span
                   key={key}
-                  className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-2.5 py-1 text-[11px] font-bold shadow-hard-sm"
+                  className="pensum-status-badge inline-flex items-center gap-1.5 rounded-full border-2 border-ink px-2.5 py-1 text-[11px] font-bold shadow-hard-sm"
                   style={{
                     background: info.bg,
                     color: info.text,
-                    transform: `rotate(${i % 2 === 0 ? -1.5 : 1.5}deg)`,
+                    transform: isFolia ? "none" : `rotate(${i % 2 === 0 ? -1.5 : 1.5}deg)`,
                   }}
                 >
                   {info.label}
@@ -38,7 +39,7 @@ export default function Page() {
             })}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-ink/50">
+        <div className="pensum-area-legend flex flex-wrap items-center gap-3 text-[11px] font-semibold text-ink/50">
           <span>Área:</span>
           {areasInUse.map((key) => {
             const info = AREA_INFO[key];

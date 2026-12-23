@@ -3,10 +3,6 @@
 import { useEffect, useState, RefObject, MutableRefObject } from "react";
 import { AREA_INFO, Course, Status } from "@/lib/types";
 
-// Deben coincidir con columnGap/rowGap del grid en PensumApp (px del board sin escalar).
-const COLUMN_GAP = 64;
-const ROW_GAP = 24;
-
 interface Edge {
   id: string;
   from: string;
@@ -30,6 +26,9 @@ export default function PrereqLines({
   cardRefs,
   hoveredCode,
   scale = 1,
+  columnGap,
+  rowGap,
+  isFolia,
 }: {
   courses: Course[];
   statuses: Record<string, Status>;
@@ -37,6 +36,9 @@ export default function PrereqLines({
   cardRefs: MutableRefObject<Map<string, HTMLButtonElement>>;
   hoveredCode: string | null;
   scale?: number;
+  columnGap: number;
+  rowGap: number;
+  isFolia: boolean;
 }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [paths, setPaths] = useState<LinePath[]>([]);
@@ -85,7 +87,7 @@ export default function PrereqLines({
         // ¿Hay al menos una columna de por medio? Si es así, un tramo horizontal
         // a la altura de una fila atravesaría esa columna intermedia. Se detecta
         // comparando la distancia entre centros contra el "paso" de una columna.
-        const colPitch = cardW + COLUMN_GAP;
+        const colPitch = cardW + columnGap;
         const colsBetween = colPitch > 0 ? Math.round(Math.abs(toCx - fromCx) / colPitch) - 1 : 0;
         const hasInterveningColumn = colsBetween > 0;
 
@@ -108,7 +110,7 @@ export default function PrereqLines({
           const fromLeft = fromCx < toCx;
           const x1 = px(fromLeft ? fr.right : fr.left);
           const x2 = px(fromLeft ? tr.left : tr.right);
-          const channel = fromLeft ? x2 - COLUMN_GAP / 2 : x2 + COLUMN_GAP / 2;
+          const channel = fromLeft ? x2 - columnGap / 2 : x2 + columnGap / 2;
           d = `M ${x1} ${yc1} L ${channel} ${yc1} L ${channel} ${yc2} L ${x2} ${yc2}`;
         } else {
           // Hay columnas de por medio: el tramo horizontal viaja por el pasillo
@@ -118,11 +120,11 @@ export default function PrereqLines({
           const fromLeft = fromCx < toCx;
           const x1 = px(fromLeft ? fr.right : fr.left);
           const x2 = px(fromLeft ? tr.left : tr.right);
-          const channel = fromLeft ? x2 - COLUMN_GAP / 2 : x2 + COLUMN_GAP / 2;
+          const channel = fromLeft ? x2 - columnGap / 2 : x2 + columnGap / 2;
           const goingDown = yc2 > yc1;
           const rowGapY = goingDown
-            ? py(fr.bottom) + ROW_GAP / 2
-            : py(fr.top) - ROW_GAP / 2;
+            ? py(fr.bottom) + rowGap / 2
+            : py(fr.top) - rowGap / 2;
           d = `M ${x1} ${yc1} L ${x1} ${rowGapY} L ${channel} ${rowGapY} L ${channel} ${yc2} L ${x2} ${yc2}`;
         }
         const related =
@@ -152,7 +154,7 @@ export default function PrereqLines({
       window.removeEventListener("resize", recompute);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [courses, statuses, hoveredCode, boardRef, cardRefs, scale]);
+  }, [courses, statuses, hoveredCode, boardRef, cardRefs, scale, columnGap, rowGap]);
 
   const anyHovered = hoveredCode !== null;
 
@@ -173,7 +175,7 @@ export default function PrereqLines({
           markerHeight="4"
           orient="auto-start-reverse"
         >
-          <path d="M1,1.5 L8,5 L1,8.5 z" fill="var(--color-ink)" />
+          <path d="M1,1.5 L8,5 L1,8.5 z" fill={isFolia ? "var(--folia-line)" : "var(--color-ink)"} />
         </marker>
       </defs>
       {/* Trazo tipo boceto: tenue por defecto (tinta), y al pasar el cursor
@@ -199,11 +201,11 @@ export default function PrereqLines({
             key={p.id}
             d={p.d}
             fill="none"
-            stroke="var(--color-ink)"
-            strokeWidth={2}
+            stroke={isFolia ? "var(--folia-line)" : "var(--color-ink)"}
+            strokeWidth={isFolia ? 2.4 : 2}
             strokeLinecap="round"
             strokeDasharray={dash}
-            strokeOpacity={anyHovered ? 0.1 : 0.26}
+            strokeOpacity={anyHovered ? 0.1 : isFolia ? 0.85 : 0.26}
             markerEnd={isCoreq ? undefined : "url(#arrow-faint)"}
           />
         );

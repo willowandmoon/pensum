@@ -12,6 +12,8 @@ export type Area =
 
 export type Status = "pending" | "current" | "completed";
 
+export type DesignVersion = "classic" | "folia";
+
 // Estado visual real de una materia (combina el status guardado con si está
 // bloqueada por prerrequisitos). Se usa para colorear tarjetas y listas de
 // forma consistente en toda la app.
@@ -35,21 +37,21 @@ export const STATUS_INFO: Record<
   },
   current: {
     label: "Este semestre",
-    bg: "var(--color-cobalt)",
+    bg: "var(--status-current, var(--color-cobalt))",
     border: "var(--color-ink)",
     text: "var(--color-cream)",
   },
   available: {
     label: "Disponible",
-    bg: "var(--color-tangerine)",
+    bg: "var(--status-available, var(--color-tangerine))",
     border: "var(--color-ink)",
-    text: "var(--color-ink)",
+    text: "var(--status-available-text, var(--color-ink))",
   },
   blocked: {
     label: "Bloqueada",
-    bg: "#b7b7ae",
+    bg: "var(--status-blocked, #b7b7ae)",
     border: "var(--color-ink)",
-    text: "var(--color-ink)",
+    text: "var(--status-blocked-text, var(--color-ink))",
   },
 };
 
@@ -476,7 +478,7 @@ export const AREA_INFO: Record<
     label: "Profundización / Grado",
     bg: "var(--color-bubblegum)",
     border: "var(--color-ink)",
-    text: "var(--color-ink)",
+    text: "var(--area-blue-text, var(--color-ink))",
   },
   // Áreas de Administración de Empresas (y otras carreras con este mismo
   // esquema institucional): Institucional / Facultad / Programa / Electivo.
@@ -509,7 +511,7 @@ export const AREA_INFO: Record<
     label: "Idiomas",
     bg: "var(--color-bubblegum)",
     border: "var(--color-ink)",
-    text: "var(--color-ink)",
+    text: "var(--area-blue-text, var(--color-ink))",
   },
 };
 

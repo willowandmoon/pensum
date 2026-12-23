@@ -1,17 +1,20 @@
 "use client";
 
+import Image from "next/image";
 import { DEFAULT_STICKER_PACK, STICKER_PACKS } from "@/lib/types";
 
 export default function StickerPicker({
   courseName,
   packId,
   current,
+  allowRemove = true,
   onSelect,
   onClose,
 }: {
   courseName: string;
   packId: string;
   current: string | null;
+  allowRemove?: boolean;
   onSelect: (stickerId: string | null) => void;
   onClose: () => void;
 }) {
@@ -25,6 +28,9 @@ export default function StickerPicker({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Elige un sticker"
         className="flex max-h-[85vh] w-full max-w-md flex-col rounded-3xl border-[3px] border-ink bg-cream p-5 shadow-hard-lg"
         onClick={(e) => e.stopPropagation()}
       >
@@ -52,17 +58,18 @@ export default function StickerPicker({
               type="button"
               onClick={() => onSelect(s.id)}
               title={s.label}
+              aria-pressed={current === s.id}
               className={[
                 "flex aspect-square items-center justify-center rounded-2xl border-2 p-1.5 transition hover:-translate-y-0.5 hover:shadow-hard-sm",
                 current === s.id ? "border-ink bg-[color:var(--color-paper-deep)] shadow-hard-sm" : "border-transparent",
               ].join(" ")}
             >
-              <img src={s.src} alt={s.label} className="h-full w-full object-contain" draggable={false} />
+              <Image src={s.src} alt={s.label} width={64} height={64} className="h-full w-full object-contain" draggable={false} />
             </button>
           ))}
         </div>
 
-        {current && (
+        {current && allowRemove && (
           <button
             type="button"
             onClick={() => onSelect(null)}

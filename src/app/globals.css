@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   /* Paleta "scrapbook" */
   --color-paper: #fdf3dc;
   --color-paper-deep: #f6e7c4;
@@ -11,7 +11,9 @@
   --color-grass: #3aa84a;
   --color-tangerine: #f59a23;
   --color-bubblegum: #f06aa0;
+}
 
+@theme inline {
   --color-background: var(--color-paper);
   --color-foreground: var(--color-ink);
 
@@ -89,4 +91,291 @@ body {
   .tilt-1, .tilt-2, .tilt-3, .tilt-4 {
     transform: none !important;
   }
+}
+
+[data-design="folia"] {
+  --color-paper: #faf4eb;
+  --color-paper-deep: #f1e5d2;
+  --color-ink: #20362b;
+  --color-cream: #fdf9f1;
+  --color-tomato: #b65a3e;
+  --color-cobalt: #194d31;
+  --color-grass: #427653;
+  --color-tangerine: #ce9839;
+  --color-bubblegum: #234d60;
+  --font-display: var(--font-sans);
+  --status-current: #234d60;
+  --status-available: #a36a17;
+  --status-blocked: #b65a3e;
+  --status-available-text: var(--color-cream);
+  --status-blocked-text: var(--color-cream);
+  --area-blue-text: var(--color-cream);
+  --folia-border: #a8b7a8;
+  --folia-line: #78988e;
+  --folia-completed-surface: #e7efdb;
+  --folia-current-surface: #e2edf0;
+  --folia-available-surface: #fff0d4;
+  --folia-blocked-surface: #f8e1d7;
+
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+:root:has([data-design="folia"]) {
+  --folia-scroll-thumb: #819d80;
+  --folia-scroll-hover: #476f52;
+}
+
+:is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--folia-scroll-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-track,
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background: var(--folia-scroll-thumb);
+    background-clip: padding-box;
+  }
+
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-thumb:hover,
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-thumb:active {
+    background-color: var(--folia-scroll-hover);
+  }
+
+  :is(:root:has([data-design="folia"]), [data-design="folia"], [data-design="folia"] *)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+[data-design="folia"] .shadow-hard-sm {
+  box-shadow: 0 1px 2px rgb(24 61 41 / 8%);
+}
+
+[data-design="folia"] .shadow-hard {
+  box-shadow: 0 2px 5px rgb(24 61 41 / 5%);
+}
+
+[data-design="folia"] .shadow-hard-lg {
+  box-shadow: 0 8px 24px rgb(24 61 41 / 14%);
+}
+
+[data-design="folia"] main .border-ink {
+  border-width: 1px;
+  border-color: var(--folia-border);
+}
+
+[data-design="folia"] main .bg-cobalt.border-ink {
+  border-color: var(--color-cobalt);
+}
+
+[data-design="folia"] main h1 {
+  color: #103824;
+  font-size: clamp(1.65rem, 2.2vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+[data-design="folia"] .folia-sidebar {
+  --folia-scroll-thumb: #8ba992;
+  --folia-scroll-hover: #bccfb5;
+  border: 0;
+  background: linear-gradient(155deg, #0b2f1d, #08281a);
+  color: #faf4e5;
+}
+
+[data-design="folia"] .sidebar-brand {
+  flex-shrink: 0;
+  margin: 0 1rem;
+  border: 0;
+  border-bottom: 1px solid #31523e;
+  padding: 1.1rem 0.25rem 1rem;
+}
+
+[data-design="folia"] .folia-logo {
+  filter: grayscale(1) invert(1) contrast(1.25) sepia(0.24);
+  mix-blend-mode: screen;
+}
+
+[data-design="folia"] .sidebar-nav-link {
+  min-height: 2.65rem;
+  border-width: 1px;
+  border-color: transparent;
+  border-radius: 0.65rem;
+  color: #d8e4d5;
+  padding: 0.6rem 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+[data-design="folia"] .sidebar-nav-link:hover {
+  background: #1b4932;
+  color: #faf4e5;
+}
+
+[data-design="folia"] .sidebar-nav-link[aria-current="page"] {
+  border-color: #e4ecd7;
+  background: #e4ecd7;
+  color: #183724;
+  font-weight: 800;
+}
+
+[data-design="folia"] .sidebar-nav-link:focus-visible,
+[data-design="folia"] .sidebar-logout:focus-visible {
+  outline: 2px solid #d6bc79;
+  outline-offset: 2px;
+}
+
+[data-design="folia"] .sidebar-footer {
+  margin: 0 1rem;
+  border: 0;
+  border-top: 1px solid #31523e;
+  padding: 0.75rem 0 1rem;
+}
+
+[data-design="folia"] .sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 1px solid #315741;
+  background: #153b2a;
+  padding: 0.6rem;
+}
+
+[data-design="folia"] .sidebar-account-name {
+  color: #f7f1e2;
+  white-space: normal;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+[data-design="folia"] .sidebar-account-email {
+  margin-top: 0.2rem;
+  color: #b7cbb9;
+}
+
+[data-design="folia"] .sidebar-logout {
+  border: 1px solid #37664a;
+  background: transparent;
+  color: #faf4e5;
+  box-shadow: none;
+}
+
+[data-design="folia"] .sidebar-logout:hover {
+  background: #1d4a2c;
+}
+
+[data-design="folia"] .folia-sidebar .sidebar-logout {
+  border-color: transparent;
+  color: #c3d4c0;
+  font-size: 0.85rem;
+}
+
+[data-design="folia"] .folia-sidebar .sidebar-logout:hover {
+  color: #faf4e5;
+}
+
+[data-design="folia"] .sidebar-mobile-bar {
+  border: 0;
+  background: #0b2f1d;
+  color: #faf4e5;
+  box-shadow: 0 2px 8px rgb(12 40 24 / 14%);
+}
+
+[data-design="folia"] .sidebar-mobile-link span {
+  border-color: transparent;
+  color: #ede8d8;
+  box-shadow: none;
+}
+
+[data-design="folia"] .sidebar-mobile-link[aria-current="page"] span:first-child {
+  background: #e4ecd7;
+  color: #183724;
+}
+
+[data-design="folia"] .pensum-plan-label {
+  font-size: 1rem;
+  color: var(--color-ink);
+}
+
+[data-design="folia"] .pensum-area-legend {
+  color: var(--color-ink);
+  font-size: 0.8rem;
+}
+
+[data-design="folia"] main .pensum-status-badge {
+  border-color: transparent;
+  padding: 0.6rem 1rem;
+  font-size: 0.8rem;
+  box-shadow: none;
+}
+
+[data-design="folia"] main .pensum-board {
+  border: 1.5px solid var(--folia-line);
+  border-radius: 1.5rem;
+  background: #fcf7ef;
+  box-shadow: none;
+}
+
+[data-design="folia"] .pensum-tools {
+  border-bottom: 1px solid #d9d1c3;
+}
+
+[data-design="folia"] .pensum-connection-legend {
+  font-size: 0.75rem;
+}
+
+[data-design="folia"] main .pensum-zoom {
+  border: 1px solid #17492d;
+  background: #0e331f;
+  color: #f8efd9;
+  box-shadow: none;
+}
+
+[data-design="folia"] .pensum-zoom button {
+  color: inherit;
+}
+
+[data-design="folia"] .pensum-zoom button:hover {
+  background: #28613c;
+}
+
+[data-design="folia"] main .pensum-semester {
+  border-color: #e9dac5;
+  box-shadow: none;
+}
+
+[data-design="folia"] .pensum-semester-summary {
+  padding-top: 0.25rem;
+  font-size: 1.25rem;
+  color: #5d6e62;
+}
+
+[data-design="folia"] .folia-course-card {
+  border-style: solid;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--course-state-color) 80%, transparent);
+}
+
+[data-design="folia"] .folia-course-card:hover,
+[data-design="folia"] .folia-course-card:focus-visible {
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--course-state-color) 30%, transparent);
 }

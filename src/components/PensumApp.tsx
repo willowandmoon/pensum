@@ -20,6 +20,7 @@ const SEMESTER_COLORS = [
 export default function PensumApp() {
   const {
     user,
+    designVersion,
     courses,
     statuses,
     stickers,
@@ -29,6 +30,9 @@ export default function PensumApp() {
     cycleStatus,
     setSticker,
   } = useApp();
+  const isFolia = designVersion === "folia";
+  const columnGap = isFolia ? 40 : 64;
+  const rowGap = isFolia ? 12 : 24;
 
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   // Materia que el usuario intentó marcar estando bloqueada (para animar rechazo).
@@ -73,7 +77,7 @@ export default function PensumApp() {
       if (!nw) return;
       const availW = wrap.clientWidth;
       const top = wrap.getBoundingClientRect().top;
-      const availableHeight = Math.max(280, window.innerHeight - top - 56);
+      const availableHeight = Math.max(280, window.innerHeight - top - (isFolia ? 36 : 56));
       const s = Math.min(1, availW / nw, availableHeight / nh);
       setNatural({ w: nw, h: nh });
       setFitScale(s);
@@ -82,12 +86,13 @@ export default function PensumApp() {
     fit();
     const ro = new ResizeObserver(fit);
     if (fitRef.current) ro.observe(fitRef.current);
+    if (boardRef.current) ro.observe(boardRef.current);
     window.addEventListener("resize", fit);
     return () => {
       ro.disconnect();
       window.removeEventListener("resize", fit);
     };
-  }, [isWide, courses]);
+  }, [isWide, courses, isFolia]);
 
   function handleCycle(code: string, next: "pending" | "current" | "completed") {
     const applied = cycleStatus(code, next);
@@ -151,22 +156,22 @@ export default function PensumApp() {
         />
       )}
       {isWide ? (
-    <div className="rounded-3xl border-[3px] border-ink bg-cream p-3 shadow-hard sm:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-ink/30 px-1 pb-3">
-        <div className="flex flex-wrap items-center gap-4 text-[11px] font-bold text-ink/70">
+    <div className="pensum-board rounded-3xl border-[3px] border-ink bg-cream p-3 shadow-hard sm:p-4">
+      <div className="pensum-tools mb-3 flex flex-wrap items-center justify-between gap-3 border-b-2 border-dashed border-ink/30 px-1 pb-3">
+        <div className="pensum-connection-legend flex flex-wrap items-center gap-4 text-[11px] font-bold text-ink/70">
           <span className="flex items-center gap-1.5">
-            <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="var(--color-ink)" strokeWidth="2" strokeOpacity="0.4" /></svg>
+            <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke={isFolia ? "var(--folia-line)" : "var(--color-ink)"} strokeWidth="2" strokeOpacity={isFolia ? 1 : 0.4} /></svg>
             Prerrequisito
           </span>
           <span className="flex items-center gap-1.5">
-            <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke="var(--color-ink)" strokeWidth="2" strokeOpacity="0.4" strokeDasharray="3 5" /></svg>
+            <svg width="20" height="8"><line x1="0" y1="4" x2="20" y2="4" stroke={isFolia ? "var(--folia-line)" : "var(--color-ink)"} strokeWidth="2" strokeOpacity={isFolia ? 1 : 0.4} strokeDasharray="3 5" /></svg>
             Correquisito
           </span>
           <span className="hidden text-ink/50 sm:inline">
             · pasa el cursor sobre una materia para iluminar sus conexiones
           </span>
         </div>
-        <div className="flex items-center gap-1 rounded-full border-2 border-ink bg-[color:var(--color-paper-deep)] p-0.5 shadow-hard-sm">
+        <div className="pensum-zoom flex items-center gap-1 rounded-full border-2 border-ink bg-[color:var(--color-paper-deep)] p-0.5 shadow-hard-sm">
           <button
             type="button"
             onClick={() => setZoom((z) => Math.max(0.5, +(z / 1.2).toFixed(3)))}
@@ -175,9 +180,24 @@ export default function PensumApp() {
           >
             −
           </button>
-          <span className="min-w-[3.2rem] text-center text-xs font-bold tabular-nums text-ink">
-            {Math.round(scale * 100)}%
-          </span>
+          {isFolia ? (
+            <input
+              type="range"
+              min={0.5}
+              max={3}
+              step={0.01}
+              value={zoom}
+              onChange={(event) => setZoom(Number(event.target.value))}
+              aria-label="Zoom del pensum"
+              aria-valuetext={`${Math.round(scale * 100)}%`}
+              title={`${Math.round(scale * 100)}%`}
+              className="w-24 cursor-pointer accent-[#f4d79c]"
+            />
+          ) : (
+            <span className="min-w-[3.2rem] text-center text-xs font-bold tabular-nums text-ink">
+              {Math.round(scale * 100)}%
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setZoom((z) => Math.min(3, +(z * 1.2).toFixed(3)))}
@@ -211,10 +231,10 @@ export default function PensumApp() {
             ref={boardRef}
             className="relative grid w-max"
             style={{
-              gridTemplateColumns: `repeat(${numLevels}, 200px)`,
-              gridTemplateRows: `auto repeat(${maxRow}, 88px) auto`,
-              columnGap: 64,
-              rowGap: 24,
+              gridTemplateColumns: `repeat(${numLevels}, ${isFolia ? 228 : 200}px)`,
+              gridTemplateRows: `auto repeat(${maxRow}, ${isFolia ? "minmax(92px, max-content)" : "88px"}) auto`,
+              columnGap,
+              rowGap,
               transform: `scale(${scale})`,
               transformOrigin: "top left",
             }}
@@ -226,10 +246,10 @@ export default function PensumApp() {
                 className="mb-1 flex justify-center"
               >
                 <span
-                  className="flex h-9 w-16 items-center justify-center rounded-full border-2 border-ink font-display text-sm font-bold shadow-hard-sm"
+                  className={`pensum-semester flex h-9 w-16 items-center justify-center rounded-full border-2 border-ink font-display font-bold shadow-hard-sm ${isFolia ? "text-xl" : "text-sm"}`}
                   style={{
-                    background: SEMESTER_COLORS[i % SEMESTER_COLORS.length],
-                    color: "var(--color-cream)",
+                    background: isFolia ? "var(--color-paper-deep)" : SEMESTER_COLORS[i % SEMESTER_COLORS.length],
+                    color: isFolia ? "var(--color-ink)" : "var(--color-cream)",
                   }}
                 >
                   {label}
@@ -243,10 +263,11 @@ export default function PensumApp() {
                 <div
                   key={course.code}
                   style={{ gridColumn: course.level, gridRow: row + 1 }}
-                  className="h-full"
+                  className={isFolia ? "grid min-w-0" : "h-full"}
                 >
                   <CourseCard
                     course={course}
+                    isFolia={isFolia}
                     status={statuses[course.code] ?? "pending"}
                     locked={lockedCodes.has(course.code)}
                     denied={deniedCode === course.code}
@@ -278,9 +299,9 @@ export default function PensumApp() {
                 <div
                   key={`foot-${i}`}
                   style={{ gridColumn: level, gridRow: maxRow + 2 }}
-                  className="pt-3 text-center text-[11px] font-bold text-ink/40"
+                  className="pensum-semester-summary pt-3 text-center text-[11px] font-bold text-ink/40"
                 >
-                  {info.count} ({info.credits} Cr)
+                  {isFolia ? `${info.credits} créditos` : `${info.count} (${info.credits} Cr)`}
                 </div>
               );
             })}
@@ -292,6 +313,9 @@ export default function PensumApp() {
               cardRefs={cardRefs}
               hoveredCode={hoveredCode}
               scale={scale}
+              columnGap={columnGap}
+              rowGap={rowGap}
+              isFolia={isFolia}
             />
           </div>
         </div>
@@ -306,14 +330,14 @@ export default function PensumApp() {
         return (
           <section
             key={`sem-${level}`}
-            className="rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard"
+            className="pensum-board rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard"
           >
             <div className="mb-3 flex items-center gap-2">
               <span
-                className="flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-ink px-2 font-display text-sm font-bold shadow-hard-sm"
+                className="pensum-semester flex h-8 min-w-8 items-center justify-center rounded-full border-2 border-ink px-2 font-display text-sm font-bold shadow-hard-sm"
                 style={{
-                  background: SEMESTER_COLORS[i % SEMESTER_COLORS.length],
-                  color: "var(--color-cream)",
+                  background: isFolia ? "var(--color-paper-deep)" : SEMESTER_COLORS[i % SEMESTER_COLORS.length],
+                  color: isFolia ? "var(--color-ink)" : "var(--color-cream)",
                 }}
               >
                 {label}
@@ -332,6 +356,7 @@ export default function PensumApp() {
                 <CourseCard
                   key={course.code}
                   course={course}
+                  isFolia={isFolia}
                   status={statuses[course.code] ?? "pending"}
                   locked={lockedCodes.has(course.code)}
                   denied={deniedCode === course.code}

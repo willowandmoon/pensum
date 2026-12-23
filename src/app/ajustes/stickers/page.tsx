@@ -2,21 +2,38 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
+import StickerPicker from "@/components/StickerPicker";
 import { useApp } from "@/lib/AppContext";
-import { DEFAULT_STICKER_PACK, STICKER_PACKS } from "@/lib/types";
+import { STICKER_PACKS } from "@/lib/types";
 
 export default function StickersPage() {
-  const { user, updateStickerPack } = useApp();
-  const activePack = user.stickerPack || DEFAULT_STICKER_PACK;
+  const { activeStickerPack, progressSticker, updateProgressSticker, updateStickerPack } = useApp();
   const [packSaving, setPackSaving] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSelectPack(packId: string) {
-    if (packId === activePack || packSaving) return;
+    if (packId === activeStickerPack.id || packSaving) return;
     setPackSaving(packId);
-    await updateStickerPack(packId);
-    setPackSaving(null);
+    setError(null);
+    try {
+      const result = await updateStickerPack(packId);
+      if (!result.ok) setError(result.error ?? "No se pudo cambiar el pack de stickers.");
+    } catch {
+      setError("No se pudo cambiar el pack de stickers. Inténtalo de nuevo.");
+    } finally {
+      setPackSaving(null);
+    }
   }
 
+  function handleProgressSticker(stickerId: string | null) {
+    if (!stickerId) return;
+    if (!updateProgressSticker(stickerId)) {
+      setError("No se pudo guardar el sticker de Tu avance. Inténtalo de nuevo.");
+    }
+    setPickerOpen(false);
+  }
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
@@ -25,12 +42,36 @@ export default function StickersPage() {
       </Link>
       <header className="mb-5">
         <h1 className="font-display text-xl font-bold text-ink">Pack de stickers</h1>
-        <p className="text-xs font-semibold text-ink/60">Personaliza las materias que ya viste.</p>
+        <p className="text-xs font-semibold text-ink/60">Personaliza tus materias y tu tarjeta de avance.</p>
       </header>
+      {error && <p role="alert" className="mb-4 rounded-xl border border-tomato bg-tomato/10 p-3 text-sm font-semibold text-tomato">{error}</p>}
+
+      <section className="mb-4 rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard">
+        <h2 className="font-display text-sm font-bold text-ink">Sticker de Tu avance</h2>
+        <p className="mt-1 text-xs font-semibold text-ink/60">Elige el sticker que aparece en la barra lateral de Folia.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="relative h-20 w-20 shrink-0 rounded-xl bg-[#faf0d8]">
+            <Image src={progressSticker.src} alt="" fill sizes="80px" className="object-contain p-1.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-ink">{progressSticker.label}</p>
+            <p className="text-xs font-semibold text-ink/60">Pack {activeStickerPack.label}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setError(null); setPickerOpen(true); }}
+            disabled={packSaving !== null}
+            className="rounded-xl border-2 border-ink bg-cobalt px-3 py-2 text-sm font-bold text-cream shadow-hard-sm transition hover:-translate-y-0.5 disabled:opacity-50"
+          >
+            Cambiar sticker
+          </button>
+        </div>
+      </section>
+
       <div className="mb-4 rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {STICKER_PACKS.map((pack) => {
-            const isActive = pack.id === activePack;
+            const isActive = pack.id === activeStickerPack.id;
             return (
               <button
                 key={pack.id}
@@ -57,10 +98,12 @@ export default function StickersPage() {
                 </div>
                 <div className="flex gap-1.5">
                   {pack.stickers.slice(0, 5).map((s) => (
-                    <img
+                    <Image
                       key={s.id}
                       src={s.src}
                       alt={s.label}
+                      width={36}
+                      height={36}
                       className="h-9 w-9 object-contain"
                       draggable={false}
                     />
@@ -71,6 +114,17 @@ export default function StickersPage() {
           })}
         </div>
       </div>
+
+      {pickerOpen && (
+        <StickerPicker
+          courseName="Tu avance"
+          packId={activeStickerPack.id}
+          current={progressSticker.id}
+          allowRemove={false}
+          onSelect={handleProgressSticker}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </div>
   );
 }

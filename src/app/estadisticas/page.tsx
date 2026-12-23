@@ -9,6 +9,7 @@ import {
   AREA_ORDER,
   CAREERS,
   getVisualStatus,
+  MAX_SCORE,
   PASSING_SCORE,
   STATUS_INFO,
   summarizeGrades,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/types";
 
 const panel = "min-w-0 rounded-3xl border-[2.5px] border-ink bg-cream p-4 shadow-hard sm:p-5";
+const foliaPanel = "min-w-0 rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-4 sm:p-6";
 const states = [
   { id: "completed", label: "Aprobadas" },
   { id: "current", label: "Cursando" },
@@ -51,7 +53,7 @@ function ProgressBar({ value, color, label }: { value: number; color: string; la
   );
 }
 
-function StatCard({ icon, color, title, value, suffix, detail, progress }: {
+function StatCard({ icon, color, title, value, suffix, detail, progress, isFolia = false }: {
   icon: React.ReactNode;
   color: string;
   title: string;
@@ -59,7 +61,20 @@ function StatCard({ icon, color, title, value, suffix, detail, progress }: {
   suffix?: string;
   detail: string;
   progress?: number;
+  isFolia?: boolean;
 }) {
+  if (isFolia) {
+    return (
+      <section className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-[#deded0] bg-[#fdf9f2] px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <h2 className="text-xs font-bold text-[#627567]">{title}</h2>
+          <p className="mt-1.5 font-display text-3xl font-extrabold leading-none tabular-nums text-[#1a3928]">{value}{suffix && <span className="ml-1 text-sm font-semibold text-ink/60">{suffix}</span>}</p>
+          <p className="mt-1.5 text-xs font-semibold text-[#627567]">{detail}</p>
+        </div>
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl" style={{ background: color }}>{icon}</span>
+      </section>
+    );
+  }
   return (
     <section className="min-w-0 rounded-2xl border-[2.5px] border-ink bg-cream p-4 shadow-hard">
       <div className="flex items-center gap-2">
@@ -75,25 +90,63 @@ function StatCard({ icon, color, title, value, suffix, detail, progress }: {
   );
 }
 
-function ProgressOverview({ pct, completedCredits, totalCredits, counts }: {
-  pct: number; completedCredits: number; totalCredits: number; counts: Counts;
+function ProgressRing({ progress, completedCredits, totalCredits, isFolia }: {
+  progress: number; completedCredits: number; totalCredits: number; isFolia: boolean;
+}) {
+  return (
+    <div className={isFolia ? "relative mx-auto size-40 sm:size-44" : "relative mx-auto size-36"}>
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
+        <circle cx="60" cy="60" r="49" fill="none" stroke={isFolia ? "#365f49" : "var(--color-paper-deep)"} strokeWidth={isFolia ? 10 : 12} />
+        {progress > 0 && <circle cx="60" cy="60" r="49" fill="none" stroke={isFolia ? "#c6d9ab" : "var(--color-grass)"}
+          strokeWidth={isFolia ? 10 : 12} strokeLinecap="round" pathLength={100} strokeDasharray={`${progress} 100`} />}
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <p className={isFolia ? "font-display text-5xl font-extrabold leading-none tabular-nums" : "font-display text-3xl font-bold tabular-nums"}>{progress}%</p>
+        <p className={isFolia ? "mt-1 text-xs font-semibold text-[#d1dfc9]" : "text-[11px] font-semibold text-ink/60"}>
+          {isFolia ? "del pensum" : `${completedCredits} / ${totalCredits} créditos`}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ProgressOverview({ pct, completedCredits, totalCredits, counts, isFolia = false }: {
+  pct: number; completedCredits: number; totalCredits: number; counts: Counts; isFolia?: boolean;
 }) {
   const progress = percent(pct);
+  if (isFolia) {
+    return (
+      <section className="min-w-0 rounded-[24px] bg-[linear-gradient(135deg,#103622,#204b34)] p-5 text-[#faf4e5] sm:p-6" aria-labelledby="progress-title">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="progress-title" className="font-display text-lg font-extrabold">Progreso general</h2>
+          <Link href="/" className="rounded-full border border-[#52765c] px-3 py-1.5 text-xs font-bold text-[#e0e8d5] transition-colors hover:bg-[#365f49]">Ver pensum <span aria-hidden="true">↗</span></Link>
+        </div>
+        <div className="mt-4 grid items-center gap-5 sm:grid-cols-[176px_minmax(0,1fr)] sm:gap-6">
+          <ProgressRing progress={progress} completedCredits={completedCredits} totalCredits={totalCredits} isFolia />
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-[#d1dfc9]">Créditos aprobados</p>
+            <p className="mt-1 font-display text-4xl font-extrabold tabular-nums">{completedCredits}<span className="ml-1.5 text-lg font-semibold text-[#c6d9ab]">/ {totalCredits}</span></p>
+            <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-[#476b51] pt-3">
+              {states.map(state => (
+                <div key={state.id} className="min-w-0">
+                  <dt className="flex items-center gap-1.5 text-[11px] font-semibold text-[#d1dfc9]">
+                    <span className="size-2.5 shrink-0 rounded-full border border-[#c6d9ab]/75" style={{ background: STATUS_INFO[state.id].bg }} />
+                    {state.label}
+                  </dt>
+                  <dd className="mt-0.5 pl-4 text-xl font-extrabold leading-none tabular-nums">{counts[state.id]}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className={panel} aria-labelledby="progress-title">
       <h2 id="progress-title" className="font-display text-base font-bold">Progreso general</h2>
       <div className="mt-4 grid items-center gap-5 min-[520px]:grid-cols-[144px_minmax(0,1fr)]">
-        <div className="relative mx-auto size-36">
-          <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden="true">
-            <circle cx="60" cy="60" r="49" fill="none" stroke="var(--color-paper-deep)" strokeWidth="12" />
-            {progress > 0 && <circle cx="60" cy="60" r="49" fill="none" stroke="var(--color-grass)"
-              strokeWidth="12" strokeLinecap="round" pathLength={100} strokeDasharray={`${progress} 100`} />}
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <p className="font-display text-3xl font-bold tabular-nums">{progress}%</p>
-            <p className="text-[11px] font-semibold text-ink/60">{completedCredits} / {totalCredits} créditos</p>
-          </div>
-        </div>
+        <ProgressRing progress={progress} completedCredits={completedCredits} totalCredits={totalCredits} isFolia={false} />
         <dl className="grid gap-2">
           {states.map(state => (
             <div key={state.id} className="flex items-center justify-between gap-3">
@@ -111,35 +164,41 @@ function ProgressOverview({ pct, completedCredits, totalCredits, counts }: {
   );
 }
 
-function SemesterProgress({ semesters, currentSemester }: {
+function SemesterProgress({ semesters, currentSemester, isFolia = false }: {
   semesters: { level: number; counts: Counts; total: number }[];
   currentSemester?: number | null;
+  isFolia?: boolean;
 }) {
   const completed = semesters.filter(s => s.counts.completed === s.total).length;
   return (
-    <section className={panel} aria-labelledby="semesters-title">
+    <section className={isFolia ? foliaPanel : panel} aria-labelledby="semesters-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="semesters-title" className="font-display text-base font-bold">Avance por semestre</h2>
+        <h2 id="semesters-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>Avance por semestre</h2>
         {semesters.length > 0 && (
-          <span className="rounded-full bg-paper-deep px-2.5 py-1 text-[11px] font-bold">{completed} de {semesters.length} completos</span>
+          <span className={isFolia ? "rounded-full bg-[#e5eedc] px-3 py-1 text-xs font-bold text-[#315c3f]" : "rounded-full bg-paper-deep px-2.5 py-1 text-[11px] font-bold"}>{completed} de {semesters.length} completos</span>
         )}
       </div>
       <p className="mt-1 text-xs font-semibold text-ink/60">Materias aprobadas de cada nivel del pensum.</p>
       {semesters.length === 0 ? <p className="mt-4 text-sm text-ink/60">Todavía no hay materias para mostrar.</p> : (
-        <div className="mt-4 grid gap-x-4 gap-y-2.5 sm:grid-cols-2">
+        <div className={isFolia ? "mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,140px),1fr))] gap-3" : "mt-4 grid gap-x-4 gap-y-2.5 sm:grid-cols-2"}>
           {semesters.map(semester => {
             const counts = semester.counts;
             const selected = semester.level === currentSemester;
+            const finished = counts.completed === semester.total;
             return (
-              <div key={semester.level} className={"min-w-0 rounded-xl border px-3 py-2.5 " +
-                (selected ? "border-2 border-cobalt bg-blue-50" : "border-ink/15 bg-white/65")}>
+              <div key={semester.level} className={isFolia
+                ? `min-w-0 rounded-xl border px-3 py-3 ${selected ? "border-[#729676] bg-[#e8f0e1]" : finished ? "border-[#e2e8d8] bg-[#f0f4e9]" : "border-[#e3dfd4] bg-[#fffdf7]"}`
+                : "min-w-0 rounded-xl border px-3 py-2.5 " + (selected ? "border-2 border-cobalt bg-blue-50" : "border-ink/15 bg-white/65")}>
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                  <span className="text-xs font-bold">Semestre {semester.level} {selected && <span className="text-[10px] font-semibold text-cobalt">(actual)</span>}</span>
-                  <span className="text-xs font-bold tabular-nums text-ink/65">{counts.completed}/{semester.total}</span>
+                  <span className="text-xs font-bold">Semestre {semester.level}{!isFolia && selected && <span className="text-[10px] font-semibold text-cobalt"> (actual)</span>}</span>
+                  {isFolia ? (
+                    selected && <span className="rounded-full bg-[#194d31] px-1.5 py-0.5 text-[10px] font-bold leading-none text-cream">Actual</span>
+                  ) : <span className="text-xs font-bold tabular-nums text-ink/65">{counts.completed}/{semester.total}</span>}
                 </div>
+                {isFolia && <p className="mt-2 font-display text-2xl font-extrabold leading-none tabular-nums text-[#1b4530]">{counts.completed}<span className="text-sm font-semibold text-[#73806d]">/{semester.total}</span></p>}
                 <div
                   role="img" aria-label={states.map(state => `${state.label}: ${counts[state.id]}`).join(", ")}
-                  className="mt-2 flex h-2 overflow-hidden rounded-full bg-paper-deep"
+                  className={isFolia ? "mt-3 flex h-1.5 overflow-hidden rounded-full bg-[#e5dfd0]" : "mt-2 flex h-2 overflow-hidden rounded-full bg-paper-deep"}
                 >
                   {states.filter(state => counts[state.id] > 0).map(state => <span key={state.id} className="h-full"
                     style={{ width: `${counts[state.id] / semester.total * 100}%`, backgroundColor: STATUS_INFO[state.id].bg }} />)}
@@ -154,39 +213,52 @@ function SemesterProgress({ semesters, currentSemester }: {
   );
 }
 
-function AverageCard({ label, value, subtitle, color }: {
+function AverageCard({ label, value, subtitle, color, isFolia = false }: {
   label: string; value: number | null; subtitle: string; color: string;
+  isFolia?: boolean;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border-2 border-ink/20 bg-white px-3 py-3.5 sm:px-4">
-      <h3 className="text-xs font-bold" style={{ color }}>{label}</h3>
-      <p className="mt-2 font-display text-3xl font-bold leading-none tabular-nums">
+    <div className={isFolia ? "min-w-0 rounded-2xl border border-[#e0e3d6] bg-[#f0f3e8] p-4" : "min-w-0 rounded-2xl border-2 border-ink/20 bg-white px-3 py-3.5 sm:px-4"}>
+      <h3 className={isFolia ? "text-sm font-bold" : "text-xs font-bold"} style={{ color }}>{label}</h3>
+      <p className={isFolia ? "mt-3 font-display text-4xl font-extrabold leading-none tabular-nums" : "mt-2 font-display text-3xl font-bold leading-none tabular-nums"}>
         {gradeText(value, 1)}{value !== null && <span className="ml-1 text-xs font-semibold text-ink/50">/ 5,0</span>}
       </p>
+      {isFolia && value !== null && <div className="mt-3"><ProgressBar value={value / MAX_SCORE * 100} color={color} label={`Promedio ${label.toLowerCase()} sobre ${MAX_SCORE}`} /></div>}
       <p className="mt-2 text-xs font-semibold leading-relaxed text-ink/60">{subtitle}</p>
     </div>
   );
 }
 
-function CoursePerformance({ rows, gradesStatus }: { rows: CourseStat[]; gradesStatus: "loading" | "ready" | "error" }) {
+function CoursePerformance({ rows, gradesStatus, isFolia = false }: { rows: CourseStat[]; gradesStatus: "loading" | "ready" | "error"; isFolia?: boolean }) {
   const ready = gradesStatus === "ready";
   const credits = rows.reduce((sum, row) => sum + row.course.credits, 0);
   const withGrades = rows.filter(row => row.summary.currentAverage !== null).length;
   return (
-    <section className={panel} aria-labelledby="current-title">
+    <section className={isFolia ? foliaPanel : panel} aria-labelledby="current-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="current-title" className="font-display text-base font-bold">Materias en curso</h2>
-        <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-cobalt">{plural(credits, "crédito", "créditos")}</span>
+        <h2 id="current-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>Materias en curso</h2>
+        <span className={isFolia ? "rounded-full bg-[#e2edf0] px-3 py-1 text-xs font-bold text-[#234d60]" : "rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-cobalt"}>{plural(credits, "crédito", "créditos")}</span>
       </div>
       <p className="mt-1 text-xs font-semibold text-ink/60">
         {plural(rows.length, "materia", "materias")}{ready && ` · ${withGrades} con notas registradas`}
       </p>
       {rows.length === 0 ? (
-        <div className="mt-4 rounded-xl border-2 border-dashed border-ink/20 p-4 text-center text-sm font-semibold text-ink/60">
-          Marca las materias que estás cursando en el Pensum para ver su desempeño.
-        </div>
+        isFolia ? (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#edf1e6] p-4">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#dae6d2] text-cobalt"><IconBook className="size-5" /></span>
+            <div className="min-w-0 flex-[1_1_11rem]">
+              <p className="text-sm font-bold">Todavía no tienes materias en curso</p>
+              <p className="mt-0.5 text-xs font-semibold text-ink/60">Márcalas en el Pensum para consultar su desempeño.</p>
+            </div>
+            <Link href="/" className="whitespace-nowrap rounded-xl bg-cobalt px-3 py-2 text-xs font-bold text-cream hover:opacity-90">Ir al Pensum <span aria-hidden="true">→</span></Link>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border-2 border-dashed border-ink/20 p-4 text-center text-sm font-semibold text-ink/60">
+            Marca las materias que estás cursando en el Pensum para ver su desempeño.
+          </div>
+        )
       ) : (
-        <ul className="mt-4 divide-y divide-ink/15 overflow-hidden rounded-2xl border-2 border-ink/15 bg-white/80">
+        <ul className={isFolia ? "mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" : "mt-4 divide-y divide-ink/15 overflow-hidden rounded-2xl border-2 border-ink/15 bg-white/80"}>
           {rows.map(({ course, summary }) => {
             const displayedGrade = ready
               ? (summary.isFinal ? summary.accumulated : summary.currentAverage)
@@ -213,7 +285,7 @@ function CoursePerformance({ rows, gradesStatus }: { rows: CourseStat[]; gradesS
               }
             }
             return (
-              <li key={course.code} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-3 py-3">
+              <li key={course.code} className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 px-3 py-3 ${isFolia ? "rounded-xl border border-[#e0e3d6] bg-[#fffdf7]" : ""}`}>
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 text-sm font-bold">
                     <span className="size-2 shrink-0 rounded-full border border-ink" style={{ backgroundColor: AREA_INFO[course.area].bg }} />
@@ -242,18 +314,21 @@ function CoursePerformance({ rows, gradesStatus }: { rows: CourseStat[]; gradesS
           })}
         </ul>
       )}
-      <Link href={rows.length ? "/materias" : "/"} className="mt-4 inline-flex text-xs font-bold text-cobalt hover:underline">
-        {rows.length ? "Ir a Mis materias" : "Ir al Pensum"} <span className="ml-1" aria-hidden="true">→</span>
-      </Link>
+      {(!isFolia || rows.length > 0) && (
+        <Link href={rows.length ? "/materias" : "/"} className="mt-4 inline-flex text-xs font-bold text-cobalt hover:underline">
+          {rows.length ? "Ir a Mis materias" : "Ir al Pensum"} <span className="ml-1" aria-hidden="true">→</span>
+        </Link>
+      )}
     </section>
   );
 }
 
 export default function EstadisticasPage() {
   const {
-    user, courses, statuses, lockedCodes, grades, evaluationSettings,
+    user, designVersion, courses, statuses, lockedCodes, grades, evaluationSettings,
     gradesStatus, totalCredits, completedCredits, pct,
   } = useApp();
+  const isFolia = designVersion === "folia";
   const careerLabel = CAREERS.find(c => c.value === user.career)?.label ?? user.career;
   const ready = gradesStatus === "ready";
 
@@ -310,87 +385,115 @@ export default function EstadisticasPage() {
     };
   }).filter(area => area.count > 0);
 
-  const message = pct >= 100 ? "¡Completaste todo el pensum!"
-    : pct >= 75 ? "Ya estás cerca de completar tu carrera."
-    : pct >= 50 ? "Vas por buen camino, ya pasaste la mitad del pensum."
-    : pct >= 25 ? "Ya completaste más de un cuarto de tu carrera."
-    : pct > 0 ? "Cada crédito cuenta. ¡Sigue avanzando!"
-    : "Marca tus materias vistas para empezar a ver el progreso.";
+  const summaryCards = (
+    <>
+      <StatCard isFolia={isFolia} icon={<IconChart className="size-4 text-cream"/>} color="var(--color-bubblegum)"
+        title="Semestre actual" value={user.currentSemester ? `${user.currentSemester}°` : "—"}
+        detail={user.currentSemester ? `${plural(counts.current, "materia", "materias")} en curso` : "Defínelo en Ajustes"} />
+      <StatCard isFolia={isFolia} icon={<IconBook className="size-4 text-cream"/>} color="var(--color-cobalt)"
+        title="Materias totales" value={String(courses.length)} detail={plural(counts.completed, "aprobada", "aprobadas")} />
+      <StatCard isFolia={isFolia} icon={<IconCalendar className="size-4 text-ink"/>} color="var(--color-tangerine)"
+        title="Materias restantes" value={String(courses.length - counts.completed)}
+        detail={plural(totalCredits - completedCredits, "crédito pendiente", "créditos pendientes")} />
+    </>
+  );
+
+  const averagesSection = (
+    <section className={isFolia ? `${foliaPanel} flex flex-col` : panel} aria-labelledby="averages-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="averages-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>Promedios</h2>
+        <Link href="/ajustes" className={isFolia ? "rounded-full bg-[#e5eedc] px-3 py-1.5 text-xs font-bold text-[#315c3f] hover:bg-[#d9e7ce]" : "text-xs font-bold text-cobalt hover:underline"}>Promedio de partida →</Link>
+      </div>
+      <div className={isFolia ? "mt-4 grid flex-1 grid-cols-1 items-stretch gap-3 min-[400px]:grid-cols-2" : "mt-3 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2"}>
+        <AverageCard isFolia={isFolia} label="Semestral" color="var(--color-cobalt)"
+          value={ready ? semesterAverage : null}
+          subtitle={!ready ? gradesStatus === "error" ? "No se pudieron cargar las notas" : "Cargando notas…" :
+            semesterCredits > 0 ? `${withGrades.length} de ${plural(currentRows.length, "materia", "materias")} en curso con notas` :
+            user.baselineSemesterAverage != null ? "Promedio de partida" : "Registra notas de las materias en curso"} />
+        <AverageCard isFolia={isFolia} label="Acumulado" color="var(--color-grass)"
+          value={ready ? accumulatedAverage : null}
+          subtitle={!ready ? gradesStatus === "error" ? "No se pudieron cargar las notas" : "Cargando notas…" :
+            knownCredits > 0 ? `${plural(knownCredits, "crédito", "créditos")} con promedio conocido` :
+            user.baselineAverage != null ? "Promedio de partida" : "Define tu promedio de partida en Ajustes"} />
+      </div>
+      <details className={isFolia ? "mt-4 border-t border-[#e2ded2] pt-3 text-xs font-semibold text-ink/65" : "mt-3 text-xs font-semibold text-ink/65"}>
+        <summary className="cursor-pointer font-bold hover:text-cobalt">Cómo se calculan los promedios</summary>
+        <p className="mt-2 leading-relaxed">El semestral pondera por créditos las notas de las materias en curso. El acumulado combina el promedio de partida con las notas definitivas de las materias aprobadas. Los cortes se ponderan según su peso en cada materia.</p>
+      </details>
+    </section>
+  );
+
+  const areasSection = (
+    <section className={isFolia ? foliaPanel : panel} aria-labelledby="areas-title">
+      <h2 id="areas-title" className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>Créditos por área</h2>
+      <p className="mt-1 text-xs font-semibold text-ink/60">Créditos aprobados frente al total de cada área.</p>
+      <div className={isFolia ? "mt-4 grid gap-4" : "mt-4 grid gap-x-4 gap-y-3 min-[560px]:grid-cols-2"}>
+        {areas.map(({area, total, approved}) => (
+          <div key={area} className="min-w-0">
+            <div className={`flex items-baseline justify-between gap-2 ${isFolia ? "mb-1.5" : "mb-1"}`}>
+              <h3 className={isFolia ? "flex min-w-0 items-center gap-2 text-sm font-bold" : "min-w-0 text-xs font-semibold"}>
+                {isFolia && <span className="size-2.5 shrink-0 rounded-full" style={{ background: AREA_INFO[area].bg }} />}
+                {AREA_INFO[area].label}
+              </h3>
+              <span className={isFolia ? "shrink-0 text-sm font-extrabold tabular-nums text-[#315c3f]" : "shrink-0 text-xs font-bold tabular-nums text-ink/65"}>{approved}/{total}</span>
+            </div>
+            <ProgressBar value={total > 0 ? approved / total * 100 : 0} color={AREA_INFO[area].bg} label={AREA_INFO[area].label}/>
+          </div>
+        ))}
+        {!areas.length && <p className="text-sm text-ink/60">Todavía no hay áreas para mostrar.</p>}
+      </div>
+    </section>
+  );
+
+  const overview = <ProgressOverview pct={pct} completedCredits={completedCredits} totalCredits={totalCredits} counts={counts} isFolia={isFolia} />;
+  const semesterProgress = <SemesterProgress semesters={semesters} currentSemester={user.currentSemester} isFolia={isFolia} />;
+  const coursePerformance = <CoursePerformance rows={currentRows} gradesStatus={gradesStatus} isFolia={isFolia} />;
 
   return (
-    <div className="mx-auto w-full max-w-[1700px] space-y-4 px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
+    <div className={`mx-auto w-full max-w-[1700px] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 ${isFolia ? "space-y-5" : "space-y-4"}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 pb-1">
         <div>
           <h1 className="font-display text-xl font-bold text-ink">Estadísticas</h1>
-          <p className="text-xs font-semibold text-ink/60">Tu avance en {careerLabel}, de un vistazo.</p>
+          <p className={isFolia ? "mt-1 text-sm font-semibold text-[#627567]" : "text-xs font-semibold text-ink/60"}>Tu avance en {careerLabel}, de un vistazo.</p>
         </div>
-        <div className="max-w-full rounded-xl border-2 border-ink bg-tangerine px-3 py-2 text-xs font-bold shadow-hard-sm sm:text-sm">{message}</div>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<IconBoard className="size-4 text-cream"/>} color="var(--color-grass)"
-          title="Créditos aprobados" value={String(completedCredits)} suffix={`/ ${totalCredits}`}
-          detail={`${pct}% del pensum`} progress={pct} />
-        <StatCard icon={<IconChart className="size-4 text-cream"/>} color="var(--color-bubblegum)"
-          title="Semestre actual" value={user.currentSemester ? `${user.currentSemester}°` : "—"}
-          detail={user.currentSemester ? `${plural(counts.current, "materia", "materias")} en curso` : "Defínelo en Ajustes"} />
-        <StatCard icon={<IconBook className="size-4 text-cream"/>} color="var(--color-cobalt)"
-          title="Materias totales" value={String(courses.length)} detail={plural(counts.completed, "aprobada", "aprobadas")} />
-        <StatCard icon={<IconCalendar className="size-4 text-ink"/>} color="var(--color-tangerine)"
-          title="Materias restantes" value={String(courses.length - counts.completed)}
-          detail={plural(totalCredits - completedCredits, "crédito pendiente", "créditos pendientes")} />
-      </div>
-
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <div className="grid min-w-0 gap-4">
-          <ProgressOverview pct={pct} completedCredits={completedCredits} totalCredits={totalCredits} counts={counts} />
-          <SemesterProgress semesters={semesters} currentSemester={user.currentSemester} />
-        </div>
-
-        <div className="grid min-w-0 gap-4">
-          <section className={panel} aria-labelledby="averages-title">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="averages-title" className="font-display text-base font-bold">Promedios</h2>
-              <Link href="/ajustes" className="text-xs font-bold text-cobalt hover:underline">Promedio de partida →</Link>
+      {isFolia ? (
+        <>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+            {overview}
+            {averagesSection}
+          </div>
+          <div className="grid gap-3 min-[480px]:grid-cols-2 md:grid-cols-3">
+            {summaryCards}
+          </div>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+            {semesterProgress}
+            {areasSection}
+          </div>
+          {coursePerformance}
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+            <StatCard icon={<IconBoard className="size-4 text-cream"/>} color="var(--color-grass)"
+              title="Créditos aprobados" value={String(completedCredits)} suffix={`/ ${totalCredits}`}
+              detail={`${pct}% del pensum`} progress={pct} />
+            {summaryCards}
+          </div>
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+            <div className="grid min-w-0 gap-4">
+              {overview}
+              {semesterProgress}
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
-              <AverageCard label="Semestral" color="var(--color-cobalt)"
-                value={ready ? semesterAverage : null}
-                subtitle={!ready ? gradesStatus === "error" ? "No se pudieron cargar las notas" : "Cargando notas…" :
-                  semesterCredits > 0 ? `${withGrades.length} de ${plural(currentRows.length, "materia", "materias")} en curso con notas` :
-                  user.baselineSemesterAverage != null ? "Promedio de partida" : "Registra notas de las materias en curso"} />
-              <AverageCard label="Acumulado" color="var(--color-grass)"
-                value={ready ? accumulatedAverage : null}
-                subtitle={!ready ? gradesStatus === "error" ? "No se pudieron cargar las notas" : "Cargando notas…" :
-                  knownCredits > 0 ? `${plural(knownCredits, "crédito", "créditos")} con promedio conocido` :
-                  user.baselineAverage != null ? "Promedio de partida" : "Define tu promedio de partida en Ajustes"} />
+            <div className="grid min-w-0 gap-4">
+              {averagesSection}
+              {coursePerformance}
+              {areasSection}
             </div>
-            <details className="mt-3 text-xs font-semibold text-ink/65">
-              <summary className="cursor-pointer font-bold hover:text-cobalt">Cómo se calculan los promedios</summary>
-              <p className="mt-2 leading-relaxed">El semestral pondera por créditos las notas de las materias en curso. El acumulado combina el promedio de partida con las notas definitivas de las materias aprobadas. Los cortes se ponderan según su peso en cada materia.</p>
-            </details>
-          </section>
-
-          <CoursePerformance rows={currentRows} gradesStatus={gradesStatus} />
-
-          <section className={panel} aria-labelledby="areas-title">
-            <h2 id="areas-title" className="font-display text-base font-bold">Créditos por área</h2>
-            <p className="mt-1 text-xs font-semibold text-ink/60">Créditos aprobados frente al total de cada área.</p>
-            <div className="mt-4 grid gap-x-4 gap-y-3 min-[560px]:grid-cols-2">
-              {areas.map(({area, total, approved}) => (
-                <div key={area} className="min-w-0">
-                  <div className="mb-1 flex items-baseline justify-between gap-2">
-                    <h3 className="min-w-0 text-xs font-semibold">{AREA_INFO[area].label}</h3>
-                    <span className="shrink-0 text-xs font-bold tabular-nums text-ink/65">{approved}/{total}</span>
-                  </div>
-                  <ProgressBar value={total > 0 ? approved / total * 100 : 0} color={AREA_INFO[area].bg} label={AREA_INFO[area].label}/>
-                </div>
-              ))}
-              {!areas.length && <p className="text-sm text-ink/60">Todavía no hay áreas para mostrar.</p>}
-            </div>
-          </section>
-        </div>
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

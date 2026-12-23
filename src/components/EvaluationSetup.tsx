@@ -6,11 +6,12 @@ import type { Grade } from "@/lib/types";
 type Props = {
   current?: number[];
   grades: Grade[];
+  isFolia?: boolean;
   onSave: (weights: number[], convertExisting: boolean) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
 };
 
-export default function EvaluationSetup({ current, grades, onSave, onClose }: Props) {
+export default function EvaluationSetup({ current, grades, onSave, onClose, isFolia = false }: Props) {
   const [mode, setMode] = useState<"direct" | "cuts" | null>(
     current === undefined ? null : current.length ? "cuts" : "direct"
   );
@@ -50,8 +51,8 @@ export default function EvaluationSetup({ current, grades, onSave, onClose }: Pr
   }
 
   return (
-    <form onSubmit={submit} className="rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard">
-      <h2 className="font-display text-base font-bold">¿Cómo se evalúa esta materia?</h2>
+    <form onSubmit={submit} className={isFolia ? "rounded-[22px] border border-[#deded0] bg-[#fdf9f2] p-5" : "rounded-3xl border-[2.5px] border-ink bg-cream p-5 shadow-hard"}>
+      <h2 className={isFolia ? "font-display text-lg font-extrabold" : "font-display text-base font-bold"}>¿Cómo se evalúa esta materia?</h2>
       <p className="mt-1 text-xs font-semibold text-ink/65">Elige el método de evaluación para calcular tu nota definitiva.</p>
       <fieldset disabled={saving} className="mt-4 space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -61,15 +62,16 @@ export default function EvaluationSetup({ current, grades, onSave, onClose }: Pr
           ] as const).map(option => (
             <button key={option.id} type="button" aria-pressed={mode === option.id}
               onClick={() => { setMode(option.id); setConfirmed(false); setError(""); }}
-              className={"rounded-2xl border-2 p-4 text-left transition " +
-                (mode === option.id ? "border-cobalt bg-blue-50 shadow-hard-sm" : "border-ink/25 bg-white hover:border-ink")}>
+              className={isFolia
+                ? `rounded-2xl border p-4 text-left transition ${mode === option.id ? "border-[#719475] bg-[#e4eddb]" : "border-[#deded0] bg-[#fffdf7] hover:bg-[#f1f4e9]"}`
+                : "rounded-2xl border-2 p-4 text-left transition " + (mode === option.id ? "border-cobalt bg-blue-50 shadow-hard-sm" : "border-ink/25 bg-white hover:border-ink")}>
               <span className="block font-display text-sm font-bold">{option.label}</span>
               <span className="mt-1 block text-xs font-semibold text-ink/65">{option.description}</span>
             </button>
           ))}
         </div>
         {mode === "cuts" && (
-          <div className="rounded-2xl border-2 border-ink/15 bg-white p-4">
+          <div className={isFolia ? "rounded-2xl border border-[#e0e3d6] bg-[#fffdf7] p-4" : "rounded-2xl border-2 border-ink/15 bg-white p-4"}>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold">Peso de los cortes en el semestre</h3>
               <span className={"rounded-full px-3 py-1 text-xs font-bold " + (validWeights ? "bg-green-100 text-green-800" : "bg-paper-deep text-ink")}>

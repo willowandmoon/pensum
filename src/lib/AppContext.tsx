@@ -11,12 +11,34 @@ import {
 } from "react";
 import LoginScreen from "@/components/LoginScreen";
 import Sidebar from "@/components/Sidebar";
-import { AREA_ORDER, Course, EvaluationSettings, EventType, Grade, ScheduleBlock, Status, User } from "@/lib/types";
+import { AREA_ORDER, Course, DesignVersion, EvaluationSettings, EventType, Grade, ScheduleBlock, Status, STICKER_PACKS, StickerOption, StickerPack, User } from "@/lib/types";
 
 const STORAGE_KEY = "pensum-user";
+const designStorageKey = (email: string) => `pensum-design:${email}`;
+const progressStickerStorageKey = (email: string, packId: string) => `pensum-progress-sticker:${email}:${packId}`;
+
+function readDesignVersion(email: string): DesignVersion {
+  return localStorage.getItem(designStorageKey(email)) === "folia" ? "folia" : "classic";
+}
+
+function readProgressStickers(email: string): Record<string, string> {
+  const choices: Record<string, string> = {};
+  for (const pack of STICKER_PACKS) {
+    const stickerId = localStorage.getItem(progressStickerStorageKey(email, pack.id));
+    if (stickerId && pack.stickers.some((sticker) => sticker.id === stickerId)) {
+      choices[pack.id] = stickerId;
+    }
+  }
+  return choices;
+}
 
 interface AppContextValue {
   user: User;
+  designVersion: DesignVersion;
+  updateDesignVersion: (version: DesignVersion) => void;
+  activeStickerPack: StickerPack;
+  progressSticker: StickerOption;
+  updateProgressSticker: (stickerId: string) => boolean;
   courses: Course[];
   statuses: Record<string, Status>;
   stickers: Record<string, string>;
@@ -70,6 +92,8 @@ export function useApp(): AppContextValue {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [designVersion, setDesignVersion] = useState<DesignVersion>("classic");
+  const [progressStickers, setProgressStickers] = useState<Record<string, string>>({});
   const [bootstrapped, setBootstrapped] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
@@ -92,6 +116,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const response = await fetch("/api/login", {cache:"no-store"});
         const session = await response.json();
         if (active && session.email && session.email === profile.email) {
+          setDesignVersion(readDesignVersion(profile.email));
+          setProgressStickers(readProgressStickers(profile.email));
           setUser(profile);
           setIsAdmin(session.role === "admin");
         }
@@ -217,7 +243,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   function handleAuthenticated(nextUser: User) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
+    setDesignVersion(readDesignVersion(nextUser.email));
+    setProgressStickers(readProgressStickers(nextUser.email));
     setUser(nextUser);
+  }
+
+  function updateDesignVersion(version: DesignVersion) {
+    if (!user) return;
+    localStorage.setItem(designStorageKey(user.email), version);
+    setDesignVersion(version);
   }
 
   function logout() {
@@ -225,6 +259,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setIsAdmin(false);
     localStorage.removeItem(STORAGE_KEY);
     setUser(null);
+    setDesignVersion("classic");
+    setProgressStickers({});
     setCourses([]);
     setStatuses({});
     setStickers({});
@@ -413,8 +449,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return <LoginScreen onAuthenticated={handleAuthenticated} />;
   }
 
+  const activeStickerPack = STICKER_PACKS.find((pack) => pack.id === user.stickerPack) ?? STICKER_PACKS[0];
+  const progressSticker = activeStickerPack.stickers.find((sticker) => sticker.id === progressStickers[activeStickerPack.id])
+    ?? activeStickerPack.stickers.find((sticker) => sticker.id.endsWith("/feliz") || sticker.id.endsWith("/sonriente"))
+    ?? activeStickerPack.stickers[0];
+
   const value: AppContextValue = {
     user,
+    designVersion,
+    updateDesignVersion,
+    activeStickerPack,
+    progressSticker,
+    updateProgressSticker(stickerId) {
+      if (!activeStickerPack.stickers.some((sticker) => sticker.id === stickerId)) return false;
+      try {
+        localStorage.setItem(progressStickerStorageKey(user.email, activeStickerPack.id), stickerId);
+      } catch {
+        return false;
+      }
+      setProgressStickers((previous) => ({ ...previous, [activeStickerPack.id]: stickerId }));
+      return true;
+    },
     courses,
     statuses,
     stickers,
@@ -496,7 +551,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AppContext.Provider value={value}>
-      <div className="relative min-h-screen lg:flex">
+      <div data-design={designVersion} className="relative min-h-screen lg:flex">
         <Sidebar />
         <main className="min-w-0 flex-1 pb-20 lg:pb-0">{children}</main>
       </div>
